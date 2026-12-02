@@ -1,0 +1,40 @@
+import { useEffect, useState } from "react"
+import { api, type ServerConfig } from "./lib/api.ts"
+import { readSettings, writeSettings, type Settings } from "./lib/settings.ts"
+import { copy } from "./content.ts"
+import { DevConsole } from "./components/DevConsole.tsx"
+import { LanderForm } from "./components/LanderForm.tsx"
+import { Switcher } from "./components/Switcher.tsx"
+
+export function App() {
+    const [settings, setSettings] = useState<Settings>(() => readSettings())
+    const [run, setRun] = useState(0) // bump to restart the form
+    const [config, setConfig] = useState<ServerConfig | null>(null)
+    const panels = new URLSearchParams(window.location.search).get("panel") !== "0" // ?panel=0 hides the prototype controls
+
+    useEffect(() => { api<ServerConfig>("/config").then(setConfig).catch(() => setConfig(null)) }, [])
+    const change = (s: Settings) => { writeSettings(s); setSettings(s); setRun((n) => n + 1) }
+
+    return (
+        <div className={panels ? "with-panels" : undefined}>
+            <header className="nav">
+                <a className="brand" href="/"><img src="/logo.png" alt="" width="36" height="36" /><span>Budy<b>II</b></span></a>
+                <span className="proto-tag">Prototype v0</span>
+            </header>
+            <main className="lander">
+                <section className="intro">
+                    <p className="badge">{copy.badge}</p>
+                    <h1>{copy.heading}</h1>
+                    <p className="lede">{copy.lede}</p>
+                    <ol className="steps">
+                        {copy.steps.map((s, i) => <li key={s}><b>{String(i + 1).padStart(2, "0")}</b><p>{s}</p></li>)}
+                    </ol>
+                </section>
+                <section className="card" id="invite" aria-label="Request an invite">
+                    <LanderForm key={run} settings={settings} config={config} />
+                </section>
+            </main>
+            {panels && <div className="panels"><Switcher settings={settings} onChange={change} onRestart={() => setRun((n) => n + 1)} /><DevConsole config={config} /></div>}
+        </div>
+    )
+}

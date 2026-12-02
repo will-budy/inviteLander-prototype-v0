@@ -1,0 +1,94 @@
+import { useState } from "react"
+import { FREE_MAIL, EMAIL, getQuestionSet, type Answers } from "../../shared/forms.ts"
+import { copy } from "../content.ts"
+import { api, ApiError, type ServerConfig } from "../lib/api.ts"
+import type { Settings } from "../lib/settings.ts"
+import { Questions } from "./Questions.tsx"
+import { CodeStep, PhoneStep } from "./Verify.tsx"
+
+type Phase = "phone" | "code" | "questions" | "done"
+
+/* The flow is the same in every variant; settings only reorder it ("Phone first/last") and change how the
+   questions render. Submission happens when the last phase completes. */
+export function LanderForm({ settings, config }: { settings: Settings; config: ServerConfig | null }) {
+    const set = getQuestionSet(settings.questionSet)!
+    const order: Phase[] = settings.verify === "first" ? ["phone", "code", "questions"] : ["questions", "phone", "code"]
+    const [phase, setPhase] = useState<Phase>(order[0])
+    const [phone, setPhone] = useState("")
+    const [token, setToken] = useState("")
+    const [answers, setAnswers] = useState<Answers>({})
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState("")
+    const [serverErrors, setServerErrors] = useState<Record<string, string>>()
+
+    async function submit(tok: string, ans: Answers) {
+        setBusy(true); setError(""); setServerErrors(undefined)
+        try {
+            await api("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta: { layout: settings.layout, choiceStyle: settings.choiceStyle, verify: settings.verify } })
+            setPhase("done")
+        } catch (x) {
+            if (x instanceof ApiError && x.status === 422) { setServerErrors(x.fields); setPhase("questions") }
+            else if (x instanceof ApiError && x.status === 401) { setToken(""); setError("Your verification expired. Please verify your number again."); setPhase("phone") }
+            else setError("Something went wrong. Please try again.")
+        } finally { setBusy(false) }
+    }
+
+    const verified = (tok: string) => {
+        setToken(tok)
+        if (order[order.length - 1] === "code") void submit(tok, answers) // phone last: that completes the flow
+        else setPhase("questions")
+    }
+    const questionsDone = (a: Answers) => {
+        setAnswers(a)
+        if (settings.verify === "first") void submit(token, a)
+        else setPhase("phone")
+    }
+
+    return (
+        <div className="flow" data-phase={phase}>
+            {error && <p className="flow-err" role="alert">{error}</p>}
+            {phase === "phone" && <PhoneStep autoFocus={settings.verify === "first"} onSent={(p) => { setPhone(p); setError(""); setPhase("code") }} />}
+            {phase === "code" && <CodeStep phone={phone} testCode={config?.testCode} onVerified={verified} onBack={() => setPhase("phone")} />}
+            {phase === "questions" && (
+                <Questions key={set.id + settings.layout + settings.choiceStyle} set={set} layout={settings.layout} choiceStyle={settings.choiceStyle}
+                    initial={answers} busy={busy} serverErrors={serverErrors} submitLabel={settings.verify === "first" ? "Submit request" : "Continue"} onDone={questionsDone} />
+            )}
+            {phase === "done" && <Done phone={phone} token={token} askContact={!set.fields.some((f) => f.id === "fullName" || f.id === "workEmail")} />}
+        </div>
+    )
+}
+
+function Done({ phone, token, askContact }: { phone: string; token: string; askContact: boolean }) {
+    const [name, setName] = useState("")
+    const [email, setEmail] = useState("")
+    const [err, setErr] = useState("")
+    const [state, setState] = useState<"idle" | "busy" | "saved">("idle")
+
+    async function save(e: React.FormEvent) {
+        e.preventDefault()
+        const n = name.trim(), m = email.trim()
+        if (!n && !m) return setState("saved")
+        if (m && !EMAIL.test(m)) return setErr("Please enter a valid email.")
+        if (m && FREE_MAIL.test(m)) return setErr("Please use your work email, not a personal one like Gmail.")
+        setState("busy"); setErr("")
+        try { await api("/extra", { phone, token, name: n, email: m }); setState("saved") }
+        catch { setState("idle"); setErr("Something went wrong. Please try again.") }
+    }
+    return (
+        <div className="done" tabIndex={-1}>
+            <div className="mark">Received</div>
+            <p className="thanks">{copy.thanks}</p>
+            <p className="sub">{copy.thanksSub}</p>
+            {askContact && state !== "saved" && (
+                <form className="qs" noValidate onSubmit={save}>
+                    <p className="q-help">Optional — add your name and work email so we know who to look for.</p>
+                    <div className="q"><label className="q-head" htmlFor="x-name"><span className="q-label">Name</span></label><input id="x-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></div>
+                    <div className="q"><label className="q-head" htmlFor="x-email"><span className="q-label">Work email</span></label><input id="x-email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr("") }} autoComplete="email" /></div>
+                    <p className="q-err" role="alert" hidden={!err}>{err}</p>
+                    <button className={`btn${state === "busy" ? " is-busy" : ""}`} type="submit" disabled={state === "busy"}>Save details</button>
+                </form>
+            )}
+            {askContact && state === "saved" && <p className="hint">Details saved.</p>}
+        </div>
+    )
+}

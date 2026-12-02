@@ -1,0 +1,59 @@
+import { fakeCrm, fakeNotifier, fakeSms, Outbox } from "./adapters/fake.ts"
+import { pipedriveCrm } from "./adapters/pipedrive.ts"
+import { slackWebhook } from "./adapters/slack.ts"
+import { JsonFileStore } from "./adapters/store.ts"
+import { twilioVerifier } from "./adapters/twilio.ts"
+import type { Deps } from "./app.ts"
+
+type Env = Record<string, string | undefined>
+
+const need = (env: Env, provider: string, keys: string[]) => {
+    const missing = keys.filter((k) => !env[k])
+    if (missing.length) throw new Error(`${provider} is enabled but these env vars are missing: ${missing.join(", ")}. Set them in .env, or switch that provider back to fake.`)
+}
+
+/** Builds the API's dependencies from env. A real provider with missing credentials is a startup error, never a silent fake. */
+export function loadDeps(env: Env): { deps: Deps; port: number } {
+    const production = env.NODE_ENV === "production"
+    const sms = env.SMS_PROVIDER ?? "fake"
+    const crm = env.CRM_PROVIDER ?? "fake"
+    const notify = env.NOTIFY_PROVIDER ?? "fake"
+    for (const [name, v, real] of [["SMS_PROVIDER", sms, "twilio"], ["CRM_PROVIDER", crm, "pipedrive"], ["NOTIFY_PROVIDER", notify, "slack"]] as const)
+        if (v !== "fake" && v !== real) throw new Error(`${name} must be "fake" or "${real}", got "${v}"`)
+
+    if (production && !env.SESSION_SECRET) throw new Error("SESSION_SECRET is required when NODE_ENV=production")
+    const secret = env.SESSION_SECRET || crypto.randomUUID() + crypto.randomUUID() // dev: tokens reset on restart
+
+    const outbox = new Outbox()
+    const anyFake = sms === "fake" || crm === "fake" || notify === "fake"
+
+    let smsImpl = fakeSms(outbox)
+    if (sms === "twilio") {
+        need(env, "Twilio", ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VERIFY_SERVICE_SID"])
+        smsImpl = twilioVerifier({ accountSid: env.TWILIO_ACCOUNT_SID!, authToken: env.TWILIO_AUTH_TOKEN!, serviceSid: env.TWILIO_VERIFY_SERVICE_SID! })
+    }
+    let crmImpl = fakeCrm(outbox)
+    if (crm === "pipedrive") {
+        need(env, "Pipedrive", ["PIPEDRIVE_API_TOKEN", "PIPEDRIVE_COMPANY_DOMAIN"])
+        crmImpl = pipedriveCrm({ apiToken: env.PIPEDRIVE_API_TOKEN!, companyDomain: env.PIPEDRIVE_COMPANY_DOMAIN! })
+    }
+    let notifier = fakeNotifier(outbox)
+    if (notify === "slack") {
+        need(env, "Slack", ["SLACK_WEBHOOK_URL"])
+        notifier = slackWebhook(env.SLACK_WEBHOOK_URL!)
+    }
+
+    const devRoutes = env.ENABLE_DEV_ROUTES ? env.ENABLE_DEV_ROUTES !== "0" : !production
+    return {
+        port: Number(env.PORT ?? 8873),
+        deps: {
+            sms: smsImpl, crm: crmImpl, notifier,
+            store: new JsonFileStore(env.DATA_FILE ?? ".data/requests.json"),
+            secret,
+            allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5273").split(",").map((s) => s.trim()).filter(Boolean),
+            modes: { sms: sms === "fake" ? "fake" : "live", crm: crm === "fake" ? "fake" : "live", notify: notify === "fake" ? "fake" : "live" },
+            outbox: anyFake ? outbox : undefined,
+            devRoutes,
+        },
+    }
+}

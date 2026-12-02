@@ -1,0 +1,139 @@
+import { Hono, type Context } from "hono"
+import { cors } from "hono/cors"
+import { z } from "zod"
+import { EMAIL, FREE_MAIL, getQuestionSet, validateAnswers } from "../shared/forms.ts"
+import { isAllowedPhone } from "../shared/phone.ts"
+import { FAKE_CODE, type Outbox } from "./adapters/fake.ts"
+import { RateLimiter } from "./ratelimit.ts"
+import { signToken, verifyToken } from "./token.ts"
+import type { Crm, InviteRequest, Notifier, SmsVerifier, Store } from "./types.ts"
+
+export type Deps = {
+    sms: SmsVerifier
+    crm: Crm
+    notifier: Notifier
+    store: Store
+    secret: string
+    allowedOrigins: string[]
+    /** which providers are fake/real, shown to the page so testers know what is live */
+    modes: { sms: string; crm: string; notify: string }
+    /** present only when something is faked; powers the dev console */
+    outbox?: Outbox
+    devRoutes: boolean
+    now?: () => number
+}
+
+const HOUR = 3_600_000
+const TOKEN_TTL = 30 * 60_000
+
+const phoneSchema = z.string().refine(isAllowedPhone, "invalid_phone")
+const sendCodeBody = z.object({ phone: phoneSchema })
+const verifyBody = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/) })
+const submitBody = z.object({
+    phone: phoneSchema,
+    token: z.string(),
+    questionSet: z.string(),
+    answers: z.record(z.string(), z.unknown()),
+    meta: z.object({ layout: z.string().max(20).optional(), choiceStyle: z.string().max(20).optional(), verify: z.string().max(20).optional() }).optional(),
+})
+const extraBody = z.object({ phone: phoneSchema, token: z.string(), name: z.string().trim().max(120).optional(), email: z.string().trim().max(200).optional() })
+
+export function createApp(d: Deps) {
+    const now = d.now ?? Date.now
+    const limiter = new RateLimiter(now)
+    const app = new Hono()
+    const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local"
+    const fail = (c: Context, status: 400 | 401 | 404 | 422 | 429 | 502, error: string, extra: object = {}) => c.json({ error, ...extra }, status)
+    const log = (msg: string, err?: unknown) => console.error(`[invite-api] ${msg}`, err instanceof Error ? err.message : err ?? "")
+
+    app.use("/api/*", cors({ origin: d.allowedOrigins, allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"] }))
+
+    app.get("/api/health", (c) => c.json({ ok: true }))
+
+    // What is live vs faked, so the page can say so (and show the test code in fake mode).
+    app.get("/api/config", (c) => c.json({ modes: d.modes, testCode: d.modes.sms === "fake" ? FAKE_CODE : undefined, devRoutes: d.devRoutes }))
+
+    app.post("/api/send-code", async (c) => {
+        const body = sendCodeBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_phone")
+        if (!limiter.hit("send:" + body.data.phone, 5, HOUR) || !limiter.hit("send-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
+        try { await d.sms.start(body.data.phone) } catch (e) { log("sms.start failed", e); return fail(c, 502, "sms_unavailable") }
+        return c.json({ ok: true })
+    })
+
+    app.post("/api/verify-code", async (c) => {
+        const body = verifyBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_code")
+        if (!limiter.hit("verify:" + body.data.phone, 10, HOUR)) return fail(c, 429, "rate_limited")
+        let ok = false
+        try { ok = await d.sms.check(body.data.phone, body.data.code) } catch (e) { log("sms.check failed", e); return fail(c, 502, "sms_unavailable") }
+        if (!ok) return fail(c, 400, "invalid_code")
+        return c.json({ ok: true, token: await signToken(d.secret, { phone: body.data.phone, exp: now() + TOKEN_TTL }) })
+    })
+
+    async function authorized(phone: string, token: string) {
+        const t = await verifyToken(d.secret, token, now())
+        return !!t && t.phone === phone
+    }
+
+    // Store first, then CRM, then Slack: a downstream outage must never lose a verified request.
+    app.post("/api/submit", async (c) => {
+        const body = submitBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_request")
+        if (!limiter.hit("write-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
+        const { phone, token, questionSet, meta } = body.data
+        if (!(await authorized(phone, token))) return fail(c, 401, "not_verified")
+        const set = getQuestionSet(questionSet)
+        if (!set) return fail(c, 400, "unknown_question_set")
+        const v = validateAnswers(set, body.data.answers)
+        if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
+
+        const ts = new Date(now()).toISOString()
+        const existing = await d.store.get(phone)
+        const source = { questionSet, ...meta }
+        const r: InviteRequest = existing
+            ? { ...existing, answers: v.answers, source, updatedAt: ts, errors: [] }
+            : { id: crypto.randomUUID(), phone, createdAt: ts, updatedAt: ts, source, answers: v.answers }
+        await d.store.put(r)
+
+        try {
+            if (existing?.crm) await d.crm.updateLead(existing.crm, r)
+            else { r.crm = await d.crm.createLead(r); await d.store.put(r) }
+        } catch (e) { log("crm failed", e); (r.errors ??= []).push("crm") }
+        try {
+            if (existing) await d.notifier.requestUpdated(r, r.crm, "answers resubmitted")
+            else await d.notifier.newRequest(r, r.crm)
+        } catch (e) { log("notify failed", e); (r.errors ??= []).push("notify") }
+        if (r.errors?.length) await d.store.put(r)
+        return c.json({ ok: true, id: r.id, duplicate: !!existing })
+    })
+
+    // Optional name + work email from the thank-you screen (used when the form didn't already ask).
+    app.post("/api/extra", async (c) => {
+        const body = extraBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_request")
+        if (!limiter.hit("write-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
+        const { phone, token, name, email } = body.data
+        if (!(await authorized(phone, token))) return fail(c, 401, "not_verified")
+        const r = await d.store.get(phone)
+        if (!r) return fail(c, 404, "no_request")
+        const errors: Record<string, string> = {}
+        if (email && (!EMAIL.test(email) || FREE_MAIL.test(email))) errors.email = "Please use a valid work email."
+        if (Object.keys(errors).length) return fail(c, 422, "invalid_answers", { fields: errors })
+        if (!name && !email) return c.json({ ok: true })
+        const next: InviteRequest = { ...r, ...(name ? { name } : {}), ...(email ? { email } : {}), updatedAt: new Date(now()).toISOString() }
+        await d.store.put(next)
+        try { if (next.crm) await d.crm.updateLead(next.crm, next) } catch (e) { log("crm failed", e); (next.errors ??= []).push("crm") }
+        try { await d.notifier.requestUpdated(next, next.crm, "contact details added") } catch (e) { log("notify failed", e); (next.errors ??= []).push("notify") }
+        if (next.errors?.length) await d.store.put(next)
+        return c.json({ ok: true })
+    })
+
+    if (d.devRoutes) {
+        app.get("/api/dev/outbox", (c) => c.json({ events: d.outbox?.list() ?? [] }))
+        app.get("/api/dev/requests", async (c) => c.json({ requests: await d.store.list() }))
+        app.post("/api/dev/reset", (c) => { d.outbox?.clear(); return c.json({ ok: true }) })
+    }
+
+    return app
+}

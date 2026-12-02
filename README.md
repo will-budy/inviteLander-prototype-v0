@@ -1,0 +1,78 @@
+# inviteLander-prototype-v0
+
+Prototype of the BudyII **request-an-invite** lander and the backend that would support live submissions:
+phone verification → structured lead → Pipedrive → Slack alert to the Budy team.
+
+It runs **entirely on fake providers** until credentials exist, so you can launch it, click through every form
+version, and see exactly what Twilio, Pipedrive and Slack *would* receive.
+
+> Status: prototype. The real Twilio / Pipedrive / Slack adapters are written to those services' documented
+> APIs and unit-tested against a recording `fetch`, but have **never run against a live account**.
+> See [docs/GO-LIVE.md](docs/GO-LIVE.md).
+
+## Run it locally
+
+Needs Node 22+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://localhost:5273**. That starts the page (Vite, 5273) and the API (Hono, 8873); no `.env` needed.
+In fake SMS mode the verification code is always **123456**.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Page + API with reload |
+| `npm test` | Validation, API lifecycle, adapter-contract tests |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run build` | Typecheck + production build of the page |
+| `npm start` | API only (set `PORT`, `ALLOWED_ORIGINS`, `SESSION_SECRET` for anything beyond local) |
+
+## Try the form versions
+
+The floating **Form versions** panel (right side) switches the form live. Every choice is mirrored into the URL,
+so a combination is a shareable link, e.g. `/?set=deep&layout=single&style=dropdown&verify=last`.
+Add `&panel=0` to hide the prototype panels and see the page as a visitor would.
+
+| Axis | URL param | Options |
+| --- | --- | --- |
+| **Questions asked** (information requested) | `set` | `minimal` (LinkedIn only) · `qualifier` (role, team size, goals, LinkedIn) · `deep` (name, work email, company, role, stage, goals, free text, LinkedIn) |
+| **Layout** (how it's asked) | `layout` | `stepped` one question per screen · `single` everything on one page |
+| **Choice questions** | `style` | `dropdown` (select / checklist menu) · `cards` · `chips`. Applies to both *select one* and *select all that apply* questions |
+| **Phone verification** | `verify` | `first` verify, then questions · `last` questions, then verify |
+
+The **dev console** (below the panel) shows what the fake providers "sent": the verification text, the Pipedrive
+lead, and the Slack message, with the key fields from the form.
+
+## Add or change a question
+
+Questions are data in [`shared/forms.ts`](shared/forms.ts). The page renders from it and the API validates against
+it, so one edit changes both. Add a field (`text`, `email`, `longtext`, `linkedin`, or `choice` with `multiple`
+true/false) to a question set, or add a whole new set. Lander copy is in [`src/content.ts`](src/content.ts).
+
+## How it fits together
+
+```
+Browser (Vite + React)  ──/api──▶  Hono API  ──▶  SmsVerifier  (fake | Twilio Verify)
+  shared/forms.ts  ◀── same validation ──▶        Store        (JSON file | swap for D1/Postgres)
+                                                  Crm          (fake | Pipedrive Lead)
+                                                  Notifier     (fake | Slack webhook)
+```
+
+Details, the API contract, and design decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Turning on real services: [docs/GO-LIVE.md](docs/GO-LIVE.md).
+
+## Layout
+
+```
+shared/    form schema + validation + phone rules (used by page AND API)
+src/       the lander page, form versions switcher, dev console
+server/    Hono API, config, adapters (fake/ twilio/ pipedrive/ slack/ store)
+test/      node:test suites
+docs/      architecture and go-live checklist
+```
+
+Provenance: the form flow and copy follow the homepage in `jae-budy/budy-ii-web` (invite section, copy per its
+PR 21). This repo is standalone; it does not use that repo's Framer pipeline.
