@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { QUESTION_SETS } from "../../shared/forms.ts"
-import { CHOICE_STYLES, LAYOUTS, VERIFY_TIMINGS, type Settings } from "../lib/settings.ts"
+import { INVITE_SETS } from "../../shared/forms.ts"
+import { CHOICE_STYLES, LAYOUTS, SENIOR_VARIANTS, VERIFY_TIMINGS, type Settings } from "../lib/settings.ts"
 
 type Opt<T extends string> = { value: T; label: string; hint: string }
 
@@ -18,18 +18,31 @@ function Group<T extends string>({ title, value, options, onPick }: { title: str
     )
 }
 
-/* The prototype's control surface. Settings are mirrored into the URL, so a combination is a shareable link. */
+/* The prototype's control surface. Settings are mirrored into the URL, so a combination is a shareable link.
+   "Budy for Senior Living" is a mode: while it is on, the four invite-form rows are greyed out and locked,
+   and the A–D presets below it drive the form instead. */
 export function Switcher({ settings, onChange, onRestart }: { settings: Settings; onChange: (s: Settings) => void; onRestart: () => void }) {
     const [open, setOpen] = useState(true)
     const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch })
+    const senior = settings.senior
     return (
         <aside className={`switcher${open ? "" : " shut"}`} aria-label="Prototype controls">
             <button className="sw-toggle" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide controls ✕" : "Form versions ⚙"}</button>
             {open && <>
-                <Group title="Questions asked" value={settings.questionSet} options={QUESTION_SETS.map((s) => ({ value: s.id, label: s.label, hint: s.description }))} onPick={(questionSet) => set({ questionSet })} />
-                <Group title="Layout" value={settings.layout} options={LAYOUTS} onPick={(layout) => set({ layout })} />
-                <Group title="Choice questions" value={settings.choiceStyle} options={CHOICE_STYLES} onPick={(choiceStyle) => set({ choiceStyle })} />
-                <Group title="Phone verification" value={settings.verify} options={VERIFY_TIMINGS} onPick={(verify) => set({ verify })} />
+                <button className={`sw-senior${senior ? " on" : ""}`} type="button" aria-pressed={senior} onClick={() => set({ senior: !senior })}>
+                    <span>Budy for Senior Living</span><i aria-hidden="true">{senior ? "On" : "Off"}</i>
+                </button>
+                <div className={`sw-lock${senior ? "" : " locked"}`} inert={!senior} aria-disabled={!senior}>
+                    <Group title="Senior Living version" value={settings.variant} options={SENIOR_VARIANTS} onPick={(variant) => set({ variant })} />
+                </div>
+                <div className={`sw-lock${senior ? " locked" : ""}`} inert={senior} aria-disabled={senior}>
+                    <div className="sw-rows">
+                        <Group title="Questions asked" value={settings.questionSet} options={INVITE_SETS.map((s) => ({ value: s.id, label: s.label, hint: s.description }))} onPick={(questionSet) => set({ questionSet })} />
+                        <Group title="Layout" value={settings.layout} options={LAYOUTS} onPick={(layout) => set({ layout })} />
+                        <Group title="Choice questions" value={settings.choiceStyle} options={CHOICE_STYLES} onPick={(choiceStyle) => set({ choiceStyle })} />
+                        <Group title="Phone verification" value={settings.verify === "none" ? "first" : settings.verify} options={VERIFY_TIMINGS} onPick={(verify) => set({ verify })} />
+                    </div>
+                </div>
                 <button className="sw-restart" type="button" onClick={onRestart}>↺ Restart form</button>
             </>}
         </aside>

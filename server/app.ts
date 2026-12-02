@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono"
 import { cors } from "hono/cors"
 import { z } from "zod"
-import { EMAIL, FREE_MAIL, getQuestionSet, validateAnswers } from "../shared/forms.ts"
+import { EMAIL, FREE_MAIL, getQuestionSet, validateAnswers, type Answers } from "../shared/forms.ts"
 import { isAllowedPhone } from "../shared/phone.ts"
 import { FAKE_CODE, type Outbox } from "./adapters/fake.ts"
 import { RateLimiter } from "./ratelimit.ts"
@@ -35,6 +35,12 @@ const submitBody = z.object({
     questionSet: z.string(),
     answers: z.record(z.string(), z.unknown()),
     meta: z.object({ layout: z.string().max(20).optional(), choiceStyle: z.string().max(20).optional(), verify: z.string().max(20).optional() }).optional(),
+})
+const leadBody = z.object({
+    questionSet: z.string(),
+    answers: z.record(z.string(), z.unknown()),
+    meta: submitBody.shape.meta,
+    website: z.string().optional(), // honeypot
 })
 const extraBody = z.object({ phone: phoneSchema, token: z.string(), name: z.string().trim().max(120).optional(), email: z.string().trim().max(200).optional() })
 
@@ -76,26 +82,18 @@ export function createApp(d: Deps) {
         return !!t && t.phone === phone
     }
 
-    // Store first, then CRM, then Slack: a downstream outage must never lose a verified request.
-    app.post("/api/submit", async (c) => {
-        const body = submitBody.safeParse(await c.req.json().catch(() => null))
-        if (!body.success) return fail(c, 400, "invalid_request")
-        if (!limiter.hit("write-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
-        const { phone, token, questionSet, meta } = body.data
-        if (!(await authorized(phone, token))) return fail(c, 401, "not_verified")
-        const set = getQuestionSet(questionSet)
-        if (!set) return fail(c, 400, "unknown_question_set")
-        const v = validateAnswers(set, body.data.answers)
-        if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
+    type Meta = z.infer<typeof submitBody>["meta"]
 
+    // Store first, then CRM, then Slack: a downstream outage must never lose a request.
+    // Shared by the verified invite flow (/submit) and the unverified Senior Living intake (/lead).
+    async function persist(base: { key: string; phone?: string; verified: boolean; questionSet: string; answers: Answers; meta: Meta }) {
         const ts = new Date(now()).toISOString()
-        const existing = await d.store.get(phone)
-        const source = { questionSet, ...meta }
+        const existing = await d.store.get(base.key)
+        const source = { questionSet: base.questionSet, ...base.meta }
         const r: InviteRequest = existing
-            ? { ...existing, answers: v.answers, source, updatedAt: ts, errors: [] }
-            : { id: crypto.randomUUID(), phone, createdAt: ts, updatedAt: ts, source, answers: v.answers }
+            ? { ...existing, answers: base.answers, source, updatedAt: ts, errors: [], ...(base.phone ? { phone: base.phone } : {}) }
+            : { id: crypto.randomUUID(), key: base.key, phone: base.phone, verified: base.verified, createdAt: ts, updatedAt: ts, source, answers: base.answers }
         await d.store.put(r)
-
         try {
             if (existing?.crm) await d.crm.updateLead(existing.crm, r)
             else { r.crm = await d.crm.createLead(r); await d.store.put(r) }
@@ -105,7 +103,38 @@ export function createApp(d: Deps) {
             else await d.notifier.newRequest(r, r.crm)
         } catch (e) { log("notify failed", e); (r.errors ??= []).push("notify") }
         if (r.errors?.length) await d.store.put(r)
-        return c.json({ ok: true, id: r.id, duplicate: !!existing })
+        return { r, duplicate: !!existing }
+    }
+
+    app.post("/api/submit", async (c) => {
+        const body = submitBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_request")
+        if (!limiter.hit("write-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
+        const { phone, token, questionSet, meta } = body.data
+        if (!(await authorized(phone, token))) return fail(c, 401, "not_verified")
+        const set = getQuestionSet(questionSet)
+        if (!set || set.verifyPhone === false) return fail(c, 400, "unknown_question_set")
+        const v = validateAnswers(set, body.data.answers)
+        if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
+        const { r, duplicate } = await persist({ key: phone, phone, verified: true, questionSet, answers: v.answers, meta })
+        return c.json({ ok: true, id: r.id, duplicate })
+    })
+
+    // Senior Living intake: no phone verification (phone is optional there), so it is keyed by email and guarded
+    // by a tighter per-IP limit plus a honeypot field that real visitors never see or fill.
+    app.post("/api/lead", async (c) => {
+        const body = leadBody.safeParse(await c.req.json().catch(() => null))
+        if (!body.success) return fail(c, 400, "invalid_request")
+        if (!limiter.hit("lead-ip:" + ip(c), 10, HOUR)) return fail(c, 429, "rate_limited")
+        if (body.data.website) return c.json({ ok: true, id: "ignored", duplicate: false }) // honeypot tripped: pretend success
+        const set = getQuestionSet(body.data.questionSet)
+        if (!set || set.verifyPhone !== false) return fail(c, 400, "unknown_question_set")
+        const v = validateAnswers(set, body.data.answers)
+        if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
+        const email = String(v.answers.email ?? "").toLowerCase()
+        const phone = typeof v.answers.phone === "string" && v.answers.phone ? v.answers.phone : undefined
+        const { r, duplicate } = await persist({ key: "email:" + email, phone, verified: false, questionSet: set.id, answers: v.answers, meta: body.data.meta })
+        return c.json({ ok: true, id: r.id, duplicate })
     })
 
     // Optional name + work email from the thank-you screen (used when the form didn't already ask).

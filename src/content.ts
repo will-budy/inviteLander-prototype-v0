@@ -7,4 +7,8 @@ export const copy = {
     consent: "We’ll text you a one-time code to verify your number. Message and data rates may apply. Your number is only used for your invite.",
     thanks: "You’re in the queue.",
     thanksSub: "We’ll reach out to you if you’re shortlisted.",
+    senior: {
+        thanks: "Thanks for your interest in Budy!",
+        thanksSub: "We’ll be in touch shortly to set up your discovery call.",
+    },
 }

@@ -133,3 +133,47 @@ test("dev routes are absent when disabled; config reports fake vs live", async (
     assert.equal(cfg.modes.sms, "fake")
     assert.equal((await harness({ modes: { sms: "live", crm: "fake", notify: "fake" } }).call("/config")).json.testCode, undefined)
 })
+
+const senior = { firstName: "Sam", lastName: "Lee", email: "Sam@Acme.org", phone: "", organization: "Acme Senior Living", metBefore: "event", orgType: ["operator", "vendor"] }
+
+test("senior living: /lead needs no phone verification, stores unverified, creates a lead and a Slack inquiry", async () => {
+    const h = harness()
+    const r = await h.call("/lead", { questionSet: "senior-living", answers: senior, meta: { layout: "pages", choiceStyle: "list" } })
+    assert.equal(r.status, 200)
+    assert.equal(r.json.duplicate, false)
+    const saved = await h.store.get("email:sam@acme.org")
+    assert.equal(saved?.verified, false)
+    assert.equal(saved?.phone, undefined)
+    assert.equal(saved?.source.layout, "pages")
+    const slack = h.outbox.list().find((e) => e.kind === "slack")!
+    assert.match(slack.summary, /senior living inquiry/i)
+    assert.ok(slack.detail.includes("Sam Lee") && slack.detail.includes("Acme Senior Living") && slack.detail.includes("Technology or Service Vendor"))
+    assert.ok(h.outbox.list().some((e) => e.kind === "crm" && /created/.test(e.summary)))
+})
+
+test("senior living: same email (any case) updates one request; optional phone is kept when given", async () => {
+    const h = harness()
+    await h.call("/lead", { questionSet: "senior-living", answers: senior })
+    const again = await h.call("/lead", { questionSet: "senior-living", answers: { ...senior, email: "sam@acme.org", phone: "(703) 470-6037" } })
+    assert.equal(again.json.duplicate, true)
+    assert.equal((await h.store.list()).length, 1)
+    assert.equal((await h.store.get("email:sam@acme.org"))?.phone, "(703) 470-6037")
+})
+
+test("senior living: validation errors, honeypot, endpoint separation and rate limit", async () => {
+    const h = harness()
+    const bad = await h.call("/lead", { questionSet: "senior-living", answers: { ...senior, email: "nope", orgType: [] } })
+    assert.equal(bad.status, 422)
+    assert.ok(bad.json.fields.email && bad.json.fields.orgType)
+    // honeypot: looks like success, stores nothing
+    const bot = await h.call("/lead", { questionSet: "senior-living", answers: senior, website: "http://spam.example" })
+    assert.equal(bot.status, 200)
+    assert.equal((await h.store.list()).length, 0)
+    // invite sets can't use /lead, and senior living can't use the verified /submit
+    assert.equal((await h.call("/lead", { questionSet: "minimal", answers: { linkedin: "ada-lovelace" } })).status, 400)
+    const token = await h.verify()
+    assert.equal((await h.call("/submit", { phone: PHONE, token, questionSet: "senior-living", answers: senior })).status, 400)
+    // 10 per hour per IP: 3 /lead calls used above, 7 more fill it, the 11th is refused
+    for (let i = 0; i < 7; i++) assert.equal((await h.call("/lead", { questionSet: "senior-living", answers: { ...senior, email: `u${i}@acme.org` } })).status, 200)
+    assert.equal((await h.call("/lead", { questionSet: "senior-living", answers: senior })).status, 429)
+})

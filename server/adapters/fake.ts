@@ -2,7 +2,7 @@
    which the page's dev console shows, so you can see exactly what Twilio, Pipedrive and Slack would receive. */
 import { QUESTION_SETS, describeAnswer } from "../../shared/forms.ts"
 import type { Crm, CrmRef, InviteRequest, Notifier, SmsVerifier, Store } from "../types.ts"
-import { formatSlackMessage } from "./slack.ts"
+import { formatSlackMessage, requestTitle } from "./slack.ts"
 
 export const FAKE_CODE = "123456"
 
@@ -38,8 +38,8 @@ export function fakeCrm(outbox: Outbox): Crm {
 
 export function fakeNotifier(outbox: Outbox): Notifier {
     return {
-        async newRequest(r, crm) { outbox.push("slack", "Slack: new invite request", plain(formatSlackMessage(r, crm, "New invite request"))) },
-        async requestUpdated(r, crm, what) { outbox.push("slack", `Slack: request updated (${what})`, plain(formatSlackMessage(r, crm, `Invite request updated — ${what}`))) },
+        async newRequest(r, crm) { outbox.push("slack", `Slack: ${requestTitle(r).toLowerCase()}`, plain(formatSlackMessage(r, crm, requestTitle(r)))) },
+        async requestUpdated(r, crm, what) { outbox.push("slack", `Slack: request updated (${what})`, plain(formatSlackMessage(r, crm, requestTitle(r, what)))) },
     }
 }
 
@@ -48,7 +48,7 @@ const plain = (m: { text: string }) => m.text.replace(/&lt;/g, "<").replace(/&gt
 
 function crmDetail(r: InviteRequest) {
     const set = QUESTION_SETS.find((s) => s.id === r.source.questionSet)
-    const lines = [`Person: ${r.name ?? "(no name yet)"} · ${r.phone}${r.email ? " · " + r.email : ""}`]
+    const lines = [`Person: ${r.name ?? "(no name yet)"}${r.phone ? " · " + r.phone : ""}${r.email ? " · " + r.email : ""}`]
     for (const f of set?.fields ?? []) lines.push(`${f.label}: ${describeAnswer(f, r.answers[f.id])}`)
     return lines.join("\n")
 }

@@ -5,18 +5,32 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export type SlackMessage = { text: string; blocks: unknown[] }
 
+/** Headline for a request, by which form it came from. */
+export function requestTitle(r: InviteRequest, update?: string): string {
+    const senior = getQuestionSet(r.source.questionSet)?.track === "senior-living"
+    if (update) return `${senior ? "Senior Living inquiry" : "Invite request"} updated — ${update}`
+    return senior ? "New Senior Living inquiry" : "New invite request"
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "")
+// Fields shown in the header lines (or merged into them), so they are not repeated in the answer list.
+const HEADER_FIELDS = new Set(["linkedin", "fullName", "firstName", "lastName", "workEmail", "email", "phone"])
+
 /** The notification the team sees. Pure, so it is unit-tested and the fake notifier shows the same text. */
 export function formatSlackMessage(r: InviteRequest, crm: CrmRef | undefined, title: string): SlackMessage {
     const set = getQuestionSet(r.source.questionSet)
-    const linkedin = typeof r.answers.linkedin === "string" ? r.answers.linkedin : ""
-    const lines: string[] = [`*Phone:* ${esc(r.phone)} (verified)`]
-    if (linkedin) lines.push(`*LinkedIn:* <${esc(linkedin)}|${esc(linkedin.replace("https://www.", ""))}>`)
-    const name = r.name ?? (typeof r.answers.fullName === "string" ? r.answers.fullName : "")
-    const email = r.email ?? (typeof r.answers.workEmail === "string" ? r.answers.workEmail : "")
+    const a = r.answers
+    const linkedin = str(a.linkedin)
+    const name = r.name ?? (str(a.fullName) || [str(a.firstName), str(a.lastName)].filter(Boolean).join(" "))
+    const email = r.email ?? (str(a.workEmail) || str(a.email))
+    const phone = r.phone ?? str(a.phone)
+    const lines: string[] = []
     if (name) lines.push(`*Name:* ${esc(name)}`)
-    if (email) lines.push(`*Work email:* ${esc(email)}`)
+    if (email) lines.push(`*Email:* ${esc(email)}`)
+    if (phone) lines.push(`*Phone:* ${esc(phone)} (${r.verified ? "verified" : "unverified"})`)
+    if (linkedin) lines.push(`*LinkedIn:* <${esc(linkedin)}|${esc(linkedin.replace("https://www.", ""))}>`)
     for (const f of set?.fields ?? []) {
-        if (f.id === "linkedin" || f.id === "fullName" || f.id === "workEmail") continue
+        if (HEADER_FIELDS.has(f.id)) continue
         lines.push(`*${esc(f.label)}:* ${esc(describeAnswer(f, r.answers[f.id]))}`)
     }
     const body = lines.join("\n")
@@ -38,7 +52,7 @@ export function slackWebhook(url: string, fetchImpl: typeof fetch = fetch): Noti
         if (!res.ok) throw new Error(`Slack webhook ${res.status}`)
     }
     return {
-        newRequest: (r, crm) => send(formatSlackMessage(r, crm, "New invite request")),
-        requestUpdated: (r, crm, what) => send(formatSlackMessage(r, crm, `Invite request updated — ${what}`)),
+        newRequest: (r, crm) => send(formatSlackMessage(r, crm, requestTitle(r))),
+        requestUpdated: (r, crm, what) => send(formatSlackMessage(r, crm, requestTitle(r, what))),
     }
 }

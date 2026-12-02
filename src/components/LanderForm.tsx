@@ -2,7 +2,8 @@ import { useState } from "react"
 import { FREE_MAIL, EMAIL, getQuestionSet, type Answers } from "../../shared/forms.ts"
 import { copy } from "../content.ts"
 import { api, ApiError, type ServerConfig } from "../lib/api.ts"
-import type { Settings } from "../lib/settings.ts"
+import type { FormSettings } from "../lib/settings.ts"
+import { FormStyle } from "./fields.tsx"
 import { Questions } from "./Questions.tsx"
 import { CodeStep, PhoneStep } from "./Verify.tsx"
 
@@ -10,9 +11,10 @@ type Phase = "phone" | "code" | "questions" | "done"
 
 /* The flow is the same in every variant; settings only reorder it ("Phone first/last") and change how the
    questions render. Submission happens when the last phase completes. */
-export function LanderForm({ settings, config }: { settings: Settings; config: ServerConfig | null }) {
+export function LanderForm({ settings, config }: { settings: FormSettings; config: ServerConfig | null }) {
     const set = getQuestionSet(settings.questionSet)!
-    const order: Phase[] = settings.verify === "first" ? ["phone", "code", "questions"] : ["questions", "phone", "code"]
+    const needsVerify = set.verifyPhone !== false // Senior Living: no phone verification, posts to /api/lead
+    const order: Phase[] = !needsVerify ? ["questions"] : settings.verify === "first" ? ["phone", "code", "questions"] : ["questions", "phone", "code"]
     const [phase, setPhase] = useState<Phase>(order[0])
     const [phone, setPhone] = useState("")
     const [token, setToken] = useState("")
@@ -20,15 +22,19 @@ export function LanderForm({ settings, config }: { settings: Settings; config: S
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
     const [serverErrors, setServerErrors] = useState<Record<string, string>>()
+    const [honeypot, setHoneypot] = useState("") // bots fill this; people never see it
 
     async function submit(tok: string, ans: Answers) {
         setBusy(true); setError(""); setServerErrors(undefined)
+        const meta = { layout: settings.layout, choiceStyle: settings.choiceStyle, verify: settings.verify }
         try {
-            await api("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta: { layout: settings.layout, choiceStyle: settings.choiceStyle, verify: settings.verify } })
+            if (needsVerify) await api("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta })
+            else await api("/lead", { questionSet: set.id, answers: ans, meta, website: honeypot })
             setPhase("done")
         } catch (x) {
             if (x instanceof ApiError && x.status === 422) { setServerErrors(x.fields); setPhase("questions") }
             else if (x instanceof ApiError && x.status === 401) { setToken(""); setError("Your verification expired. Please verify your number again."); setPhase("phone") }
+            else if (x instanceof ApiError && x.code === "rate_limited") setError("Too many attempts. Please try again later.")
             else setError("Something went wrong. Please try again.")
         } finally { setBusy(false) }
     }
@@ -40,25 +46,30 @@ export function LanderForm({ settings, config }: { settings: Settings; config: S
     }
     const questionsDone = (a: Answers) => {
         setAnswers(a)
-        if (settings.verify === "first") void submit(token, a)
+        if (!needsVerify || settings.verify === "first") void submit(token, a)
         else setPhase("phone")
     }
 
     return (
+        <FormStyle.Provider value={{ marks: !!set.requiredMarks }}>
         <div className="flow" data-phase={phase}>
             {error && <p className="flow-err" role="alert">{error}</p>}
             {phase === "phone" && <PhoneStep autoFocus={settings.verify === "first"} onSent={(p) => { setPhone(p); setError(""); setPhase("code") }} />}
             {phase === "code" && <CodeStep phone={phone} testCode={config?.testCode} onVerified={verified} onBack={() => setPhase("phone")} />}
             {phase === "questions" && (
                 <Questions key={set.id + settings.layout + settings.choiceStyle} set={set} layout={settings.layout} choiceStyle={settings.choiceStyle}
-                    initial={answers} busy={busy} serverErrors={serverErrors} submitLabel={settings.verify === "first" ? "Submit request" : "Continue"} onDone={questionsDone} />
+                    initial={answers} busy={busy} serverErrors={serverErrors} submitLabel={!needsVerify ? "Submit" : settings.verify === "first" ? "Submit request" : "Continue"} onDone={questionsDone} />
             )}
-            {phase === "done" && <Done phone={phone} token={token} askContact={!set.fields.some((f) => f.id === "fullName" || f.id === "workEmail")} />}
+            {!needsVerify && phase === "questions" && (
+                <input className="hp" name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+            )}
+            {phase === "done" && <Done phone={phone} token={token} senior={set.track === "senior-living"} askContact={needsVerify && !set.fields.some((f) => f.id === "fullName" || f.id === "workEmail")} />}
         </div>
+        </FormStyle.Provider>
     )
 }
 
-function Done({ phone, token, askContact }: { phone: string; token: string; askContact: boolean }) {
+function Done({ phone, token, askContact, senior }: { phone: string; token: string; askContact: boolean; senior: boolean }) {
     const [name, setName] = useState("")
     const [email, setEmail] = useState("")
     const [err, setErr] = useState("")
@@ -77,8 +88,8 @@ function Done({ phone, token, askContact }: { phone: string; token: string; askC
     return (
         <div className="done" tabIndex={-1}>
             <div className="mark">Received</div>
-            <p className="thanks">{copy.thanks}</p>
-            <p className="sub">{copy.thanksSub}</p>
+            <p className="thanks">{senior ? copy.senior.thanks : copy.thanks}</p>
+            <p className="sub">{senior ? copy.senior.thanksSub : copy.thanksSub}</p>
             {askContact && state !== "saved" && (
                 <form className="qs" noValidate onSubmit={save}>
                     <p className="q-help">Optional — add your name and work email so we know who to look for.</p>

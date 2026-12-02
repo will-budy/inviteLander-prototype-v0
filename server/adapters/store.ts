@@ -4,8 +4,8 @@ import type { InviteRequest, Store } from "../types.ts"
 
 export class MemoryStore implements Store {
     protected rows = new Map<string, InviteRequest>()
-    async get(phone: string) { return this.rows.get(phone) }
-    async put(r: InviteRequest) { this.rows.set(r.phone, structuredClone(r)) }
+    async get(key: string) { return this.rows.get(key) }
+    async put(r: InviteRequest) { this.rows.set(r.key, structuredClone(r)) }
     async list() { return [...this.rows.values()] }
 }
 
@@ -13,7 +13,13 @@ export class MemoryStore implements Store {
 export class JsonFileStore extends MemoryStore {
     constructor(private file: string) {
         super()
-        if (existsSync(file)) for (const r of JSON.parse(readFileSync(file, "utf8")) as InviteRequest[]) this.rows.set(r.phone, r)
+        if (existsSync(file)) {
+            // Earlier prototype builds saved requests keyed by phone with no `key`/`verified`; carry them forward.
+            for (const r of JSON.parse(readFileSync(file, "utf8")) as (Omit<InviteRequest, "key" | "verified"> & Partial<Pick<InviteRequest, "key" | "verified">>)[]) {
+                const key = r.key ?? r.phone
+                if (key) this.rows.set(key, { ...r, key, verified: r.verified ?? true })
+            }
+        }
     }
     override async put(r: InviteRequest) {
         await super.put(r)

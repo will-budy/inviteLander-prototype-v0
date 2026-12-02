@@ -40,8 +40,26 @@ Add `&panel=0` to hide the prototype panels and see the page as a visitor would.
 | --- | --- | --- |
 | **Questions asked** (information requested) | `set` | `minimal` (LinkedIn only) · `qualifier` (role, team size, goals, LinkedIn) · `deep` (name, work email, company, role, stage, goals, free text, LinkedIn) |
 | **Layout** (how it's asked) | `layout` | `stepped` one question per screen · `single` everything on one page |
-| **Choice questions** | `style` | `dropdown` (select / checklist menu) · `cards` · `chips`. Applies to both *select one* and *select all that apply* questions |
+| **Choice questions** | `style` | `dropdown` (select / checklist menu) · `cards` · `chips` · `list` (plain radios/checkboxes). Applies to both *select one* and *select all that apply* questions |
 | **Phone verification** | `verify` | `first` verify, then questions · `last` questions, then verify |
+
+### Budy for Senior Living
+
+The **Budy for Senior Living** switch at the top of the panel turns on a second form: the discovery-call intake
+(name, email, optional phone, organization, then "have we met before?" and "which best describes your
+organization?"). While it is on, the four invite-form rows below it are greyed out and locked, and the **A–D** buttons
+pick the experience:
+
+| | Layout | Choice controls |
+| --- | --- | --- |
+| **A** | One question at a time | Dropdown |
+| **B** | One question at a time | Cards |
+| **C** | One question at a time | Chips |
+| **D** | Two pages with Back/Next: "A little about you", then the questions. Closest to the original form | Classic radios and checkboxes |
+
+URL: `/?senior=1&v=D`. This form does not verify a phone number (phone is optional), so it posts to `/api/lead`
+keyed by email, with a honeypot and a tighter per-IP limit. Slack and Pipedrive label these as
+"Senior Living inquiry".
 
 The **dev console** (below the panel) shows what the fake providers "sent": the verification text, the Pipedrive
 lead, and the Slack message, with the key fields from the form.

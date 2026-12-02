@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { getQuestionSet, linkedinHandle, validateAnswers, validateField, QUESTION_SETS } from "../shared/forms.ts"
+import { getQuestionSet, linkedinHandle, validateAnswers, validateField, QUESTION_SETS, INVITE_SETS } from "../shared/forms.ts"
 import { complete, digits, isAllowedPhone, COUNTRIES } from "../shared/phone.ts"
 
 test("linkedin handle is extracted from a pasted URL and stored as a full URL", () => {
@@ -16,11 +16,12 @@ test("every question set validates a complete answer and rejects an empty one", 
         const good: Record<string, unknown> = {}
         for (const f of set.fields) {
             good[f.id] = f.type === "choice" ? (f.multiple ? [f.options[0].value] : f.options[0].value)
-                : f.type === "email" ? "ada@company.com" : f.type === "linkedin" ? "ada-lovelace" : "Some text"
+                : f.type === "email" ? "ada@company.com" : f.type === "phone" ? "(703) 470-6037" : f.type === "linkedin" ? "ada-lovelace" : "Some text"
         }
         assert.equal(validateAnswers(set, good).ok, true, set.id)
         const empty = validateAnswers(set, {})
         assert.equal(empty.ok, false, set.id)
+        for (const p of set.pages ?? []) for (const id of p.fields) assert.ok(set.fields.some((f) => f.id === id), `${set.id} page lists unknown field ${id}`)
     }
 })
 
@@ -53,4 +54,20 @@ test("phone helpers: national prefix, completeness, allow-list", () => {
     assert.equal(isAllowedPhone("+447400123456"), true)
     assert.equal(isAllowedPhone("+99912345678"), false)
     assert.equal(isAllowedPhone("4155550123"), false)
+})
+
+test("senior living set: phone optional but validated, personal email allowed, org type is multi-select", () => {
+    const set = getQuestionSet("senior-living")!
+    assert.equal(set.track, "senior-living")
+    assert.equal(set.verifyPhone, false)
+    assert.ok(!INVITE_SETS.includes(set), "senior living has its own presets, not the invite picker")
+    const base = { firstName: "Sam", lastName: "Lee", email: "sam@gmail.com", organization: "Acme", metBefore: "first", orgType: ["operator"] }
+    assert.equal(validateAnswers(set, base).ok, true) // no phone, gmail is fine here
+    assert.equal(validateAnswers(set, { ...base, phone: "(703) 470-6037" }).ok, true)
+    const bad = validateAnswers(set, { ...base, phone: "12345" })
+    assert.ok(!bad.ok && bad.errors.phone === "Please enter a valid phone number.")
+    assert.equal(validateAnswers(set, { ...base, orgType: [] }).ok, false)
+    assert.equal(validateAnswers(set, { ...base, orgType: ["operator", "vendor"] }).ok, true)
+    assert.equal(validateAnswers(set, { ...base, metBefore: "maybe" }).ok, false)
+    assert.deepEqual(set.pages!.map((p) => p.fields.length), [5, 2]) // matches the two-page original form
 })

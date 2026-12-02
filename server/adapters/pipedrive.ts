@@ -12,22 +12,29 @@ export function pipedriveCrm(c: PipedriveConfig, fetchImpl: typeof fetch = fetch
         if (!res.ok) throw new Error(`Pipedrive ${method} ${path} ${res.status}`)
         return ((await res.json()) as { data: T }).data
     }
+    const str = (v: unknown) => (typeof v === "string" ? v : "")
     const displayName = (r: InviteRequest) => {
         const a = r.answers
-        return r.name || (typeof a.fullName === "string" && a.fullName) || (typeof a.linkedin === "string" && a.linkedin.split("/in/")[1]) || r.phone
+        return r.name || str(a.fullName) || [str(a.firstName), str(a.lastName)].filter(Boolean).join(" ") || str(a.linkedin).split("/in/")[1] || str(a.email) || r.phone || r.key
     }
     const contact = (r: InviteRequest) => {
-        const email = r.email || (typeof r.answers.workEmail === "string" ? r.answers.workEmail : "")
-        return { name: displayName(r), phone: [{ value: r.phone, primary: true, label: "mobile" }], ...(email ? { email: [{ value: email, primary: true, label: "work" }] } : {}) }
+        const email = r.email || str(r.answers.workEmail) || str(r.answers.email)
+        const phone = r.phone || str(r.answers.phone)
+        return {
+            name: displayName(r),
+            ...(phone ? { phone: [{ value: phone, primary: true, label: "mobile" }] } : {}),
+            ...(email ? { email: [{ value: email, primary: true, label: "work" }] } : {}),
+        }
     }
+    const kind = (r: InviteRequest) => (getQuestionSet(r.source.questionSet)?.track === "senior-living" ? "Senior Living inquiry" : "Invite request")
     const note = (r: InviteRequest) => {
         const set = getQuestionSet(r.source.questionSet)
-        return [`Invite request (${r.source.questionSet} form)`, ...(set?.fields ?? []).map((f) => `${f.label}: ${describeAnswer(f, r.answers[f.id])}`)].join("\n")
+        return [`${kind(r)} (${r.source.questionSet} form)`, ...(set?.fields ?? []).map((f) => `${f.label}: ${describeAnswer(f, r.answers[f.id])}`)].join("\n")
     }
     return {
         async createLead(r): Promise<CrmRef> {
             const person = await call<{ id: number }>("POST", "/persons", contact(r))
-            const lead = await call<{ id: string }>("POST", "/leads", { title: `Invite request · ${displayName(r)}`, person_id: person.id })
+            const lead = await call<{ id: string }>("POST", "/leads", { title: `${kind(r)} · ${displayName(r)}`, person_id: person.id })
             await call("POST", "/notes", { content: note(r), lead_id: lead.id })
             return { id: lead.id, personId: String(person.id), url: `https://${c.companyDomain}.pipedrive.com/leads/inbox/${lead.id}` }
         },

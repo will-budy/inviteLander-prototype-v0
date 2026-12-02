@@ -18,6 +18,19 @@ A visitor requests an invite. We verify their phone, collect structured answers,
 "Phone first" runs 1 → 2 → questions → 3. "Phone last" runs questions → 1 → 2 → 3. The server doesn't care
 about the order; it only needs a valid token for the phone at step 3.
 
+### Budy for Senior Living (no phone verification)
+
+```
+POST /api/lead   { questionSet: "senior-living", answers, meta?, website? }   → store → Pipedrive lead → Slack
+```
+
+The discovery-call intake has an optional phone and no code step, so it skips Twilio entirely. It is keyed by
+lowercased email (`email:<address>`) instead of a verified phone, is stored with `verified: false`, and shares the
+same store → CRM → Slack path as the verified flow. Because nothing proves who is submitting, it is guarded by a
+honeypot field (`website`, hidden from people; if filled the API pretends success and stores nothing) and a stricter
+per-IP limit (10/hour). `/api/submit` refuses this question set and `/api/lead` refuses the invite sets.
+Add bot protection (e.g. Turnstile) before real traffic; a form with no phone gate is an easy spam target.
+
 ### Differences from the homepage form's contract
 
 The homepage's `InviteSection.tsx` documents `submit { phone, code, linkedin }` and `extra { phone, name, email }`.

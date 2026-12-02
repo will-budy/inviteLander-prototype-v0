@@ -1,29 +1,35 @@
-import { useId, useState } from "react"
+import { createContext, useContext, useId, useState } from "react"
 import { linkedinHandle, type AnswerValue, type ChoiceField, type Field, type TextField } from "../../shared/forms.ts"
 import type { ChoiceStyle } from "../lib/settings.ts"
 
-type Props<F extends Field> = { field: F; value: AnswerValue | undefined; onChange: (v: AnswerValue) => void; error?: string; autoFocus?: boolean }
+/** Per-form look: `marks` shows a red * on required fields (the Senior Living benchmark does). */
+export const FormStyle = createContext<{ marks: boolean }>({ marks: false })
 
-function Wrap({ field, error, id, children, legend }: { field: Field; error?: string; id: string; children: React.ReactNode; legend?: boolean }) {
+type Props<F extends Field> = { field: F; value: AnswerValue | undefined; onChange: (v: AnswerValue) => void; error?: string; autoFocus?: boolean; hideLabel?: boolean }
+
+function Wrap({ field, error, id, children, legend, hideLabel }: { field: Field; error?: string; id: string; children: React.ReactNode; legend?: boolean; hideLabel?: boolean }) {
+    const { marks } = useContext(FormStyle)
     const head = <>
-        <span className="q-label">{field.label}{!field.required && <em> (optional)</em>}</span>
+        <span className="q-label">{field.label}{marks ? field.required && <i className="req" aria-hidden="true"> *</i> : !field.required && <em> (optional)</em>}</span>
         {field.help && <span className="q-help" id={id + "-h"}>{field.help}</span>}
     </>
     return (
         <div className={`q${error ? " has-err" : ""}`}>
-            {legend ? <fieldset className="q-set"><legend>{head}</legend>{children}</fieldset> : <label htmlFor={id} className="q-head">{head}</label>}
+            {legend ? <fieldset className="q-set"><legend>{head}</legend>{children}</fieldset>
+                : hideLabel ? <label htmlFor={id} className="sr-only">{field.label}</label> : <label htmlFor={id} className="q-head">{head}</label>}
             {!legend && children}
+            {field.sublabel && !error && <span className="q-sub">{field.sublabel}</span>}
             <p className="q-err" role="alert" hidden={!error}>{error}</p>
         </div>
     )
 }
 
-export function TextQuestion({ field, value, onChange, error, autoFocus }: Props<TextField>) {
+export function TextQuestion({ field, value, onChange, error, autoFocus, hideLabel }: Props<TextField>) {
     const id = useId()
     const v = typeof value === "string" ? value : ""
     const common = { id, value: v, autoFocus, "aria-describedby": field.help ? id + "-h" : undefined, "aria-invalid": !!error }
     return (
-        <Wrap field={field} error={error} id={id}>
+        <Wrap field={field} error={error} id={id} hideLabel={hideLabel}>
             {field.type === "longtext" ? <>
                 <textarea {...common} rows={4} maxLength={field.maxLength ?? 600} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
                 <span className="q-count">{v.length}/{field.maxLength ?? 600}</span>
@@ -34,7 +40,7 @@ export function TextQuestion({ field, value, onChange, error, autoFocus }: Props
                         onChange={(e) => onChange(e.target.value)} onBlur={(e) => { const h = linkedinHandle(e.target.value); if (h !== e.target.value) onChange(h) }} />
                 </div>
             ) : (
-                <input {...common} type={field.type === "email" ? "email" : "text"} autoComplete={field.type === "email" ? "email" : "off"} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+                <input {...common} type={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"} autoComplete={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "off"} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
             )}
         </Wrap>
     )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { api, type ServerConfig } from "./lib/api.ts"
-import { readSettings, writeSettings, type Settings } from "./lib/settings.ts"
+import { effective, readSettings, writeSettings, type Settings } from "./lib/settings.ts"
 import { copy } from "./content.ts"
 import { DevConsole } from "./components/DevConsole.tsx"
 import { LanderForm } from "./components/LanderForm.tsx"
@@ -31,7 +31,7 @@ export function App() {
                     </ol>
                 </section>
                 <section className="card" id="invite" aria-label="Request an invite">
-                    <LanderForm key={run} settings={settings} config={config} />
+                    <LanderForm key={run} settings={effective(settings)} config={config} />
                 </section>
             </main>
             {panels && <div className="panels"><Switcher settings={settings} onChange={change} onRestart={() => setRun((n) => n + 1)} /><DevConsole config={config} /></div>}

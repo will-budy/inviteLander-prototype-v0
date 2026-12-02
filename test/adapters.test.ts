@@ -21,7 +21,7 @@ function recorder(respond: (url: string) => { status?: number; body?: unknown } 
 }
 
 const req: InviteRequest = {
-    id: "11111111-2222-3333-4444-555555555555", phone: "+14155550123", createdAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+    id: "11111111-2222-3333-4444-555555555555", key: "+14155550123", verified: true, phone: "+14155550123", createdAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
     source: { questionSet: "qualifier" }, answers: { role: "founder", companySize: "small", goals: ["inbox"], linkedin: "https://www.linkedin.com/in/ada <b>" },
 }
 
@@ -65,6 +65,34 @@ test("slack: message carries the key fields and escapes user text", async () => 
     assert.equal(r.calls[0].url, "https://hooks.slack.test/x")
     assert.ok(JSON.parse(String(r.calls[0].init.body)).blocks.length >= 2)
     await assert.rejects(slackWebhook("https://h", recorder(() => ({ status: 500 })).fetchImpl).newRequest(req))
+})
+
+const senior: InviteRequest = {
+    id: "aaaaaaaa-2222-3333-4444-555555555555", key: "email:sam@acme.org", verified: false, createdAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+    source: { questionSet: "senior-living" },
+    answers: { firstName: "Sam", lastName: "Lee", email: "sam@acme.org", phone: "(703) 470-6037", organization: "Acme Senior Living", metBefore: "event", orgType: ["operator", "vendor"] },
+}
+
+test("senior living: Slack titles it as an inquiry, shows unverified phone, merges name, lists readable answers", () => {
+    const m = formatSlackMessage(senior, undefined, "New Senior Living inquiry")
+    assert.match(m.text, /\*Name:\* Sam Lee/)
+    assert.match(m.text, /\*Email:\* sam@acme\.org/)
+    assert.match(m.text, /\(703\) 470-6037 \(unverified\)/)
+    assert.match(m.text, /Yes, at a conference or event/)
+    assert.match(m.text, /Senior Living Operator\/Management Company, Technology or Service Vendor/)
+    assert.ok(!/First name/.test(m.text), "name parts must not be repeated as answers")
+    assert.match(JSON.stringify(m.blocks), /Pipedrive: not linked/)
+})
+
+test("senior living: Pipedrive person has no phone when none was given, and the lead is titled as an inquiry", async () => {
+    const r = recorder((u) => ({ body: { data: u.endsWith("/persons") ? { id: 7 } : { id: "lead-1" } } }))
+    const crm = pipedriveCrm({ apiToken: "t", companyDomain: "budy" }, r.fetchImpl)
+    await crm.createLead({ ...senior, answers: { ...senior.answers, phone: "" } })
+    const person = JSON.parse(String(r.calls[0].init.body))
+    assert.equal(person.name, "Sam Lee")
+    assert.equal(person.phone, undefined)
+    assert.equal(person.email[0].value, "sam@acme.org")
+    assert.equal(JSON.parse(String(r.calls[1].init.body)).title, "Senior Living inquiry · Sam Lee")
 })
 
 test("config: real providers without credentials fail loudly; production needs a secret", () => {

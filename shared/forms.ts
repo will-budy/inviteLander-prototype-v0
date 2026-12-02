@@ -2,13 +2,30 @@
    so "what we ask" is changed in one place. Each question set is one "information requested" variant. */
 
 export type Option = { value: string; label: string; hint?: string }
-type Base = { id: string; label: string; help?: string; required: boolean }
-export type TextField = Base & { type: "text" | "email" | "longtext" | "linkedin"; placeholder?: string; maxLength?: number }
+/* `group`: consecutive fields sharing a group render side by side, and count as one step in "one at a time".
+   `sublabel`: small text under the input. */
+type Base = { id: string; label: string; help?: string; sublabel?: string; required: boolean; group?: string }
+export type TextField = Base & { type: "text" | "email" | "phone" | "longtext" | "linkedin"; placeholder?: string; maxLength?: number; allowPersonal?: boolean }
 export type ChoiceField = Base & { type: "choice"; multiple: boolean; options: Option[]; max?: number }
 export type Field = TextField | ChoiceField
 export type AnswerValue = string | string[]
 export type Answers = Record<string, AnswerValue>
-export type QuestionSet = { id: string; label: string; description: string; fields: Field[] }
+export type Page = { title: string; intro?: string; fields: string[] }
+export type QuestionSet = {
+    id: string
+    label: string
+    description: string
+    fields: Field[]
+    /** "invite": the founder/executive invite flow. "senior-living": the Budy for Senior Living discovery-call intake. */
+    track: "invite" | "senior-living"
+    /** false = no phone verification; the form posts to /api/lead and is keyed by email instead. Default true. */
+    verifyPhone?: boolean
+    /** show a red * on required fields (the benchmark form does) */
+    requiredMarks?: boolean
+    groupLabels?: Record<string, string>
+    /** for the "pages" layout: which fields appear on which page */
+    pages?: Page[]
+}
 
 export const FREE_MAIL = /@(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|aol|icloud|me|mac|proton|protonmail|pm|gmx|mail|yandex|zoho|hey|fastmail|tutanota|rediffmail)\.[a-z.]+$/i
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -23,15 +40,59 @@ const ROLE: Option[] = [
 
 const linkedin: Field = { id: "linkedin", type: "linkedin", label: "LinkedIn profile", help: "The part after linkedin.com/in/", required: true }
 
+const MET_BEFORE: Option[] = [
+    { value: "event", label: "Yes, at a conference or event" },
+    { value: "company", label: "No, but someone from my company has met you guys" },
+    { value: "first", label: "Not yet! This would be my first time connecting" },
+]
+const ORG_TYPE: Option[] = [
+    { value: "operator", label: "Senior Living Operator/Management Company" },
+    { value: "community", label: "Individual Community or Property" },
+    { value: "agency", label: "Marketing or Digital Agency Supporting Senior Living" },
+    { value: "vendor", label: "Technology or Service Vendor" },
+    { value: "other", label: "Other" },
+]
+
+/* Budy for Senior Living: modeled on the existing discovery-call intake (two pages: contact details, then two
+   qualifying questions). Phone is optional there and not verified, so this set posts to /api/lead. */
+const SENIOR_LIVING: QuestionSet = {
+    id: "senior-living",
+    track: "senior-living",
+    label: "Budy for Senior Living",
+    description: "Discovery-call intake: name, email, optional phone, organization, then two qualifying questions.",
+    verifyPhone: false,
+    requiredMarks: true,
+    groupLabels: { name: "Name" },
+    pages: [
+        { title: "A little about you", fields: ["firstName", "lastName", "email", "phone", "organization"] },
+        {
+            title: "Thanks for your interest in Budy!",
+            intro: "We’re excited to connect and learn about your organization. To make sure we bring the most value to your discovery call, please take a moment to answer a few quick questions. (This isn’t a sales call, our CEO personally joins these sessions to explore how AI teammates can help your team thrive.)",
+            fields: ["metBefore", "orgType"],
+        },
+    ],
+    fields: [
+        { id: "firstName", type: "text", required: true, label: "First name", sublabel: "First Name", group: "name" },
+        { id: "lastName", type: "text", required: true, label: "Last name", sublabel: "Last Name", group: "name" },
+        { id: "email", type: "email", required: true, allowPersonal: true, label: "Email", sublabel: "example@example.com", group: "contact" },
+        { id: "phone", type: "phone", required: false, label: "Phone Number", sublabel: "Please enter a valid phone number.", group: "contact" },
+        { id: "organization", type: "text", required: true, label: "Organization" },
+        { id: "metBefore", type: "choice", multiple: false, required: true, label: "Have we met or connected before?", options: MET_BEFORE },
+        { id: "orgType", type: "choice", multiple: true, required: true, label: "Which best describes your organization?", options: ORG_TYPE },
+    ],
+}
+
 export const QUESTION_SETS: QuestionSet[] = [
     {
         id: "minimal",
+        track: "invite",
         label: "Minimal",
         description: "Phone, then LinkedIn. What the current homepage form was built for.",
         fields: [linkedin],
     },
     {
         id: "qualifier",
+        track: "invite",
         label: "Qualifier",
         description: "Role, company size and goals before LinkedIn. Mostly pick-from-a-list.",
         fields: [
@@ -61,6 +122,7 @@ export const QUESTION_SETS: QuestionSet[] = [
     },
     {
         id: "deep",
+        track: "invite",
         label: "Deep screen",
         description: "Name, work email, company, stage, goals and a free-text answer. The interview-style intake.",
         fields: [
@@ -95,6 +157,10 @@ export const QUESTION_SETS: QuestionSet[] = [
     },
 ]
 
+QUESTION_SETS.push(SENIOR_LIVING)
+
+/** The sets the "Questions asked" picker offers (Senior Living has its own A–D presets). */
+export const INVITE_SETS = QUESTION_SETS.filter((s) => s.track === "invite")
 export const getQuestionSet = (id: string) => QUESTION_SETS.find((s) => s.id === id)
 
 /** "https://linkedin.com/in/ada-l/?x" or "/ada-l" → "ada-l" */
@@ -134,7 +200,11 @@ export function validateField(f: Field, raw: unknown): FieldResult {
     if (v.length > (f.maxLength ?? (f.type === "longtext" ? 600 : 200))) return bad("That’s too long.")
     if (f.type === "email") {
         if (!EMAIL.test(v)) return bad("Please enter a valid email.")
-        if (FREE_MAIL.test(v)) return bad("Please use your work email, not a personal one like Gmail.")
+        if (!f.allowPersonal && FREE_MAIL.test(v)) return bad("Please use your work email, not a personal one like Gmail.")
+    }
+    if (f.type === "phone") {
+        const n = v.replace(/\D/g, "").length
+        if (!/^\+?[\d\s().\-]+$/.test(v) || n < 10 || n > 15) return bad("Please enter a valid phone number.")
     }
     return { ok: true, value: v }
 }
