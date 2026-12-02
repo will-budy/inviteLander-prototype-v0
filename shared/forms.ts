@@ -5,8 +5,9 @@ export type Option = { value: string; label: string; hint?: string }
 /* `group`: consecutive fields sharing a group render side by side, and count as one step in "one at a time".
    `sublabel`: small text under the input. */
 type Base = { id: string; label: string; help?: string; sublabel?: string; required: boolean; group?: string }
-export type TextField = Base & { type: "text" | "email" | "phone" | "longtext" | "linkedin"; placeholder?: string; maxLength?: number; allowPersonal?: boolean }
-export type ChoiceField = Base & { type: "choice"; multiple: boolean; options: Option[]; max?: number }
+export type TextField = Base & { type: "text" | "email" | "phone" | "number" | "longtext" | "linkedin"; placeholder?: string; maxLength?: number; allowPersonal?: boolean }
+/** `columns`: lay the options out in a grid of this many columns (classic list style only). */
+export type ChoiceField = Base & { type: "choice"; multiple: boolean; options: Option[]; max?: number; columns?: number }
 export type Field = TextField | ChoiceField
 export type AnswerValue = string | string[]
 export type Answers = Record<string, AnswerValue>
@@ -79,6 +80,38 @@ const SENIOR_LIVING: QuestionSet = {
         { id: "organization", type: "text", required: true, label: "Organization" },
         { id: "metBefore", type: "choice", multiple: false, required: true, label: "Have we met or connected before?", options: MET_BEFORE },
         { id: "orgType", type: "choice", multiple: true, required: true, label: "Which best describes your organization?", options: ORG_TYPE },
+    ],
+}
+
+/* E: the D form plus a third "Last questions!" page of extra data collection. Same two pages first, so it can be
+   compared directly with D. The third page is written for BudyII (what they would hand an AI teammate, how big the
+   team is) rather than carrying over a community-operator questionnaire. */
+const SENIOR_LIVING_EXTENDED: QuestionSet = {
+    ...SENIOR_LIVING,
+    id: "senior-living-extended",
+    label: "Budy for Senior Living (extended)",
+    description: "The discovery-call intake plus a third page: what they'd hand an AI teammate, team size, and what inspired them.",
+    pages: [
+        ...SENIOR_LIVING.pages!,
+        { title: "Last questions!", fields: ["workOn", "teamSize", "teammates", "inspiration"] },
+    ],
+    fields: [
+        ...SENIOR_LIVING.fields,
+        {
+            id: "workOn", type: "choice", multiple: true, required: false, columns: 2, label: "What would you hand to a BudyII teammate first?", help: "Select all that apply.",
+            options: [
+                { value: "inbox", label: "Inbox & scheduling" },
+                { value: "research", label: "Research & briefs" },
+                { value: "ops", label: "Operations follow-through" },
+                { value: "sales", label: "Sales & outreach" },
+                { value: "finance", label: "Finance & reporting" },
+                { value: "comms", label: "Customer & stakeholder communication" },
+                { value: "other", label: "Other" },
+            ],
+        },
+        { id: "teamSize", type: "number", required: false, label: "Team size", sublabel: "People on your team", group: "scale" },
+        { id: "teammates", type: "number", required: false, label: "AI teammates", sublabel: "How many to start with", group: "scale" },
+        { id: "inspiration", type: "longtext", required: false, maxLength: 600, label: "What inspired you to explore an AI Teammate?", help: "Tell us a bit about the mission you want to accomplish with them." },
     ],
 }
 
@@ -157,7 +190,7 @@ export const QUESTION_SETS: QuestionSet[] = [
     },
 ]
 
-QUESTION_SETS.push(SENIOR_LIVING)
+QUESTION_SETS.push(SENIOR_LIVING, SENIOR_LIVING_EXTENDED)
 
 /** The sets the "Questions asked" picker offers (Senior Living has its own A–D presets). */
 export const INVITE_SETS = QUESTION_SETS.filter((s) => s.track === "invite")
@@ -201,6 +234,9 @@ export function validateField(f: Field, raw: unknown): FieldResult {
     if (f.type === "email") {
         if (!EMAIL.test(v)) return bad("Please enter a valid email.")
         if (!f.allowPersonal && FREE_MAIL.test(v)) return bad("Please use your work email, not a personal one like Gmail.")
+    }
+    if (f.type === "number") {
+        if (!/^\d{1,7}$/.test(v)) return bad("Please enter a whole number.")
     }
     if (f.type === "phone") {
         const n = v.replace(/\D/g, "").length

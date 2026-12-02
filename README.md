@@ -48,7 +48,7 @@ Add `&panel=0` to hide the prototype panels and see the page as a visitor would.
 The **Budy for Senior Living** switch at the top of the panel turns on a second form: the discovery-call intake
 (name, email, optional phone, organization, then "have we met before?" and "which best describes your
 organization?"). While it is on, the four invite-form rows below it are greyed out and locked, and the **A–D** buttons
-pick the experience:
+pick the experience (A–E):
 
 | | Layout | Choice controls |
 | --- | --- | --- |
@@ -56,8 +56,9 @@ pick the experience:
 | **B** | One question at a time | Cards |
 | **C** | One question at a time | Chips |
 | **D** | Two pages with Back/Next: "A little about you", then the questions. Closest to the original form | Classic radios and checkboxes |
+| **E** | D's two pages plus a third optional page, "Last questions!": what they'd hand a BudyII teammate (select all, two-column grid), team size and AI teammates (numbers), and what inspired them (free text) | Classic radios and checkboxes |
 
-URL: `/?senior=1&v=D`. This form does not verify a phone number (phone is optional), so it posts to `/api/lead`
+URL: `/?senior=1&v=D` (or `v=E`). E's third page is written for BudyII (what to hand an AI teammate, team size) rather than carrying over a community-operator questionnaire. This form does not verify a phone number (phone is optional), so it posts to `/api/lead`
 keyed by email, with a honeypot and a tighter per-IP limit. Slack and Pipedrive label these as
 "Senior Living inquiry".
 
@@ -67,7 +68,7 @@ lead, and the Slack message, with the key fields from the form.
 ## Add or change a question
 
 Questions are data in [`shared/forms.ts`](shared/forms.ts). The page renders from it and the API validates against
-it, so one edit changes both. Add a field (`text`, `email`, `longtext`, `linkedin`, or `choice` with `multiple`
+it, so one edit changes both. Add a field (`text`, `email`, `phone`, `number`, `longtext`, `linkedin`, or `choice` with `multiple`
 true/false) to a question set, or add a whole new set. Lander copy is in [`src/content.ts`](src/content.ts).
 
 ## How it fits together

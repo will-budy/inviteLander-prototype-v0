@@ -16,7 +16,7 @@ test("every question set validates a complete answer and rejects an empty one", 
         const good: Record<string, unknown> = {}
         for (const f of set.fields) {
             good[f.id] = f.type === "choice" ? (f.multiple ? [f.options[0].value] : f.options[0].value)
-                : f.type === "email" ? "ada@company.com" : f.type === "phone" ? "(703) 470-6037" : f.type === "linkedin" ? "ada-lovelace" : "Some text"
+                : f.type === "email" ? "ada@company.com" : f.type === "phone" ? "(703) 470-6037" : f.type === "number" ? "12" : f.type === "linkedin" ? "ada-lovelace" : "Some text"
         }
         assert.equal(validateAnswers(set, good).ok, true, set.id)
         const empty = validateAnswers(set, {})
@@ -70,4 +70,22 @@ test("senior living set: phone optional but validated, personal email allowed, o
     assert.equal(validateAnswers(set, { ...base, orgType: ["operator", "vendor"] }).ok, true)
     assert.equal(validateAnswers(set, { ...base, metBefore: "maybe" }).ok, false)
     assert.deepEqual(set.pages!.map((p) => p.fields.length), [5, 2]) // matches the two-page original form
+})
+
+test("extended senior living (E): D's two pages plus a third optional page with numbers and a grid of select-all options", () => {
+    const d = getQuestionSet("senior-living")!
+    const e = getQuestionSet("senior-living-extended")!
+    assert.equal(e.track, "senior-living")
+    assert.equal(e.verifyPhone, false)
+    assert.deepEqual(e.pages!.slice(0, 2), d.pages) // identical first two pages, so E compares cleanly against D
+    assert.equal(e.pages![2].title, "Last questions!")
+    const base = { firstName: "Sam", lastName: "Lee", email: "sam@acme.org", organization: "Acme", metBefore: "first", orgType: ["operator"] }
+    assert.equal(validateAnswers(e, base).ok, true) // the third page is optional
+    const full = validateAnswers(e, { ...base, workOn: ["inbox", "ops"], teamSize: "40", teammates: "3", inspiration: "Free up my team." })
+    assert.ok(full.ok && full.answers.teamSize === "40")
+    const bad = validateAnswers(e, { ...base, teamSize: "forty", workOn: ["nope"] })
+    assert.ok(!bad.ok && bad.errors.teamSize && bad.errors.workOn)
+    assert.equal(validateAnswers(e, { ...base, inspiration: "x".repeat(601) }).ok, false)
+    const workOn = e.fields.find((f) => f.id === "workOn")
+    assert.ok(workOn?.type === "choice" && workOn.multiple && workOn.columns === 2)
 })

@@ -124,6 +124,8 @@ input:focus, select:focus, textarea:focus, .menu-btn:focus-visible { border-colo
 .opts-list .opt:hover { background: rgba(255,255,255,.04); }
 .opts-list .opt.on { background: none; }
 .opts-list .opt input { position: static; opacity: 1; inset: auto; width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--budy); }
+.opts-list[style*="--cols"] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: 1rem; }
+@media (max-width: 560px) { .opts-list[style*="--cols"] { grid-template-columns: 1fr; } }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

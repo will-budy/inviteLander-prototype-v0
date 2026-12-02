@@ -48,7 +48,9 @@ const plain = (m: { text: string }) => m.text.replace(/&lt;/g, "<").replace(/&gt
 
 function crmDetail(r: InviteRequest) {
     const set = QUESTION_SETS.find((s) => s.id === r.source.questionSet)
-    const lines = [`Person: ${r.name ?? "(no name yet)"}${r.phone ? " · " + r.phone : ""}${r.email ? " · " + r.email : ""}`]
+    const str = (v: unknown) => (typeof v === "string" ? v : "")
+    const name = r.name || str(r.answers.fullName) || [str(r.answers.firstName), str(r.answers.lastName)].filter(Boolean).join(" ")
+    const lines = [`Person: ${name || "(no name yet)"}${r.phone ? " · " + r.phone : ""}${r.email ? " · " + r.email : ""}`]
     for (const f of set?.fields ?? []) lines.push(`${f.label}: ${describeAnswer(f, r.answers[f.id])}`)
     return lines.join("\n")
 }

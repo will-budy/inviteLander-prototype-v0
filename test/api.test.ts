@@ -177,3 +177,21 @@ test("senior living: validation errors, honeypot, endpoint separation and rate l
     for (let i = 0; i < 7; i++) assert.equal((await h.call("/lead", { questionSet: "senior-living", answers: { ...senior, email: `u${i}@acme.org` } })).status, 200)
     assert.equal((await h.call("/lead", { questionSet: "senior-living", answers: senior })).status, 429)
 })
+
+test("senior living E: the extended answers are stored and reach Slack and the CRM with readable labels", async () => {
+    const h = harness()
+    const r = await h.call("/lead", {
+        questionSet: "senior-living-extended",
+        answers: { ...senior, workOn: ["inbox", "comms"], teamSize: "40", teammates: "3", inspiration: "Free up my team <b>now</b>." },
+        meta: { layout: "pages", choiceStyle: "list" },
+    })
+    assert.equal(r.status, 200)
+    const saved = await h.store.get("email:sam@acme.org")
+    assert.deepEqual(saved?.answers.workOn, ["inbox", "comms"])
+    assert.equal(saved?.answers.teamSize, "40")
+    const slack = h.outbox.list().find((e) => e.kind === "slack")!
+    for (const needle of ["Inbox & scheduling", "Customer & stakeholder communication", "Team size:", "40", "Free up my team <b>now</b>."]) assert.ok(slack.detail.includes(needle), needle)
+    const crm = h.outbox.list().find((e) => e.kind === "crm")!
+    assert.ok(crm.detail.includes("AI teammates: 3"))
+    assert.equal((await h.call("/lead", { questionSet: "senior-living-extended", answers: { ...senior, teamSize: "lots" } })).status, 422)
+})

@@ -4,7 +4,7 @@ import { INVITE_SETS } from "../../shared/forms.ts"
 export type Layout = "stepped" | "single" | "pages"
 export type ChoiceStyle = "dropdown" | "cards" | "chips" | "list"
 export type VerifyTiming = "first" | "last" | "none"
-export type Variant = "A" | "B" | "C" | "D"
+export type Variant = "A" | "B" | "C" | "D" | "E"
 
 export type Settings = {
     questionSet: string
@@ -37,12 +37,14 @@ export const VERIFY_TIMINGS: Opt<Exclude<VerifyTiming, "none">>[] = [
 ]
 
 /* Budy for Senior Living presets. A–C ask one question at a time with a different control style;
-   D mirrors the original discovery-call form: two pages with Back/Next and classic radios/checkboxes. */
-export const SENIOR_VARIANTS: (Opt<Variant> & { layout: Layout; choiceStyle: ChoiceStyle })[] = [
-    { value: "A", label: "A", hint: "One at a time · dropdown", layout: "stepped", choiceStyle: "dropdown" },
-    { value: "B", label: "B", hint: "One at a time · cards", layout: "stepped", choiceStyle: "cards" },
-    { value: "C", label: "C", hint: "One at a time · chips", layout: "stepped", choiceStyle: "chips" },
-    { value: "D", label: "D", hint: "Two pages (contact details, then questions) · classic list. Closest to the original form.", layout: "pages", choiceStyle: "list" },
+   D mirrors the original discovery-call form: two pages with Back/Next and classic radios/checkboxes.
+   E is D plus a third page of extra data collection. */
+export const SENIOR_VARIANTS: (Opt<Variant> & { questionSet: string; layout: Layout; choiceStyle: ChoiceStyle })[] = [
+    { value: "A", label: "A", hint: "One at a time · dropdown", questionSet: "senior-living", layout: "stepped", choiceStyle: "dropdown" },
+    { value: "B", label: "B", hint: "One at a time · cards", questionSet: "senior-living", layout: "stepped", choiceStyle: "cards" },
+    { value: "C", label: "C", hint: "One at a time · chips", questionSet: "senior-living", layout: "stepped", choiceStyle: "chips" },
+    { value: "D", label: "D", hint: "Two pages (contact details, then questions) · classic list. Closest to the original form.", questionSet: "senior-living", layout: "pages", choiceStyle: "list" },
+    { value: "E", label: "E", hint: "D plus a third page, \"Last questions!\": what they'd hand an AI teammate, team size, and what inspired them.", questionSet: "senior-living-extended", layout: "pages", choiceStyle: "list" },
 ]
 
 export type FormSettings = Pick<Settings, "questionSet" | "layout" | "choiceStyle" | "verify">
@@ -51,7 +53,7 @@ export type FormSettings = Pick<Settings, "questionSet" | "layout" | "choiceStyl
 export function effective(s: Settings): FormSettings {
     if (!s.senior) return { questionSet: s.questionSet, layout: s.layout, choiceStyle: s.choiceStyle, verify: s.verify }
     const v = SENIOR_VARIANTS.find((x) => x.value === s.variant) ?? SENIOR_VARIANTS[0]
-    return { questionSet: "senior-living", layout: v.layout, choiceStyle: v.choiceStyle, verify: "none" }
+    return { questionSet: v.questionSet, layout: v.layout, choiceStyle: v.choiceStyle, verify: "none" }
 }
 
 const pick = <T extends string>(v: string | null | undefined, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback)

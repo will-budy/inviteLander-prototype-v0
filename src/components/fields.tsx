@@ -40,7 +40,8 @@ export function TextQuestion({ field, value, onChange, error, autoFocus, hideLab
                         onChange={(e) => onChange(e.target.value)} onBlur={(e) => { const h = linkedinHandle(e.target.value); if (h !== e.target.value) onChange(h) }} />
                 </div>
             ) : (
-                <input {...common} type={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"} autoComplete={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "off"} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+                <input {...common} type={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"} inputMode={field.type === "number" ? "numeric" : undefined} autoComplete={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "off"} placeholder={field.placeholder}
+                    onChange={(e) => onChange(field.type === "number" ? e.target.value.replace(/\D/g, "").slice(0, 7) : e.target.value)} />
             )}
         </Wrap>
     )
@@ -92,7 +93,7 @@ export function ChoiceQuestion({ field, value, onChange, error, style }: Props<C
     }
     return (
         <Wrap field={field} error={error} id={id} legend>
-            <div className={`opts opts-${style}`}>
+            <div className={`opts opts-${style}`} style={field.columns && style === "list" ? ({ "--cols": field.columns } as React.CSSProperties) : undefined}>
                 {field.options.map((o) => {
                     const on = selected.includes(o.value)
                     const blocked = field.multiple && !on && atMax
