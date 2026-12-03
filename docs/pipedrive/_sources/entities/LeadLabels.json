@@ -1,0 +1,561 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/LeadLabels",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "LeadLabels",
+  "title": "LeadLabels",
+  "description": "Lead labels allow you to visually categorize your leads. There are three default lead labels: hot, cold, and warm, but you can add as many new custom labels as you want.\n",
+  "paths": [
+   {
+    "summary": "Get all lead labels",
+    "operationId": "getLeadLabels",
+    "tags": [
+     "LeadLabels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "leads:read",
+         "leads:full"
+        ]
+       }
+      ],
+      "x-token-cost": 10,
+      "responses": {
+       "200": {
+        "description": "Successful response containing payload in the `data` field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetLeadLabelsResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "title": "LeadLabel",
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The unique ID of the lead label"
+               },
+               "name": {
+                "type": "string",
+                "description": "The name of the lead label"
+               },
+               "color": {
+                "type": "string",
+                "enum": [
+                 "blue",
+                 "brown",
+                 "dark-gray",
+                 "gray",
+                 "green",
+                 "orange",
+                 "pink",
+                 "purple",
+                 "red",
+                 "yellow"
+                ],
+                "description": "The color of the label. Only a subset of colors can be used."
+               },
+               "add_time": {
+                "type": "string",
+                "description": "The date and time of when the lead label was created. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+                "format": "date-time"
+               },
+               "update_time": {
+                "type": "string",
+                "description": "The date and time of when the lead label was last updated. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+                "format": "date-time"
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": "f08b42a0-4e75-11ea-9643-03698ef1cfd6",
+             "name": "Hot",
+             "color": "red",
+             "add_time": "2020-02-13T15:31:44.000Z",
+             "update_time": "2020-02-13T15:31:44.000Z"
+            },
+            {
+             "id": "f08b42a1-4e75-11ea-9643-03698ef1cfd6",
+             "name": "Cold",
+             "color": "blue",
+             "add_time": "2020-02-13T15:31:44.000Z",
+             "update_time": "2020-02-13T15:31:44.000Z"
+            },
+            {
+             "id": "f08b69b0-4e75-11ea-9643-03698ef1cfd6",
+             "name": "Warm",
+             "color": "yellow",
+             "add_time": "2020-02-13T15:31:44.000Z",
+             "update_time": "2020-02-13T15:31:44.000Z"
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LeadLabels"
+      ],
+      "path": "/leadLabels",
+      "description": "Returns details of all lead labels. This endpoint does not support pagination and all labels are always returned."
+     }
+    ],
+    "path": "/leadLabels"
+   },
+   {
+    "summary": "Add a lead label",
+    "operationId": "addLeadLabel",
+    "tags": [
+     "LeadLabels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "leads:full"
+        ]
+       }
+      ],
+      "x-token-cost": 10,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addLeadLabelRequest",
+          "type": "object",
+          "required": [
+           "name",
+           "color"
+          ],
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the lead label"
+           },
+           "color": {
+            "type": "string",
+            "enum": [
+             "blue",
+             "brown",
+             "dark-gray",
+             "gray",
+             "green",
+             "orange",
+             "pink",
+             "purple",
+             "red",
+             "yellow"
+            ],
+            "description": "The color of the label. Only a subset of colors can be used."
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Successful response containing payload in the `data` field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "UpsertLeadLabelResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "title": "LeadLabel",
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid",
+               "description": "The unique ID of the lead label"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the lead label"
+              },
+              "color": {
+               "type": "string",
+               "enum": [
+                "blue",
+                "brown",
+                "dark-gray",
+                "gray",
+                "green",
+                "orange",
+                "pink",
+                "purple",
+                "red",
+                "yellow"
+               ],
+               "description": "The color of the label. Only a subset of colors can be used."
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The date and time of when the lead label was created. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+               "format": "date-time"
+              },
+              "update_time": {
+               "type": "string",
+               "description": "The date and time of when the lead label was last updated. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+               "format": "date-time"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": "f08b42a0-4e75-11ea-9643-03698ef1cfd6",
+            "name": "Hot",
+            "color": "red",
+            "add_time": "2020-02-13T15:31:44.000Z",
+            "update_time": "2020-10-14T13:11:36.000Z"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "LeadLabels"
+      ],
+      "path": "/leadLabels",
+      "description": "Creates a lead label."
+     }
+    ],
+    "path": "/leadLabels"
+   },
+   {
+    "summary": "Update a lead label",
+    "operationId": "updateLeadLabel",
+    "tags": [
+     "LeadLabels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "leads:full"
+        ]
+       }
+      ],
+      "x-token-cost": 10,
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the lead label",
+        "required": true,
+        "schema": {
+         "type": "string",
+         "format": "uuid"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "updateLeadLabelRequest",
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the lead label"
+           },
+           "color": {
+            "type": "string",
+            "enum": [
+             "blue",
+             "brown",
+             "dark-gray",
+             "gray",
+             "green",
+             "orange",
+             "pink",
+             "purple",
+             "red",
+             "yellow"
+            ],
+            "description": "The color of the label. Only a subset of colors can be used."
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Successful response containing payload in the `data` field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "UpsertLeadLabelResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "title": "LeadLabel",
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid",
+               "description": "The unique ID of the lead label"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the lead label"
+              },
+              "color": {
+               "type": "string",
+               "enum": [
+                "blue",
+                "brown",
+                "dark-gray",
+                "gray",
+                "green",
+                "orange",
+                "pink",
+                "purple",
+                "red",
+                "yellow"
+               ],
+               "description": "The color of the label. Only a subset of colors can be used."
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The date and time of when the lead label was created. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+               "format": "date-time"
+              },
+              "update_time": {
+               "type": "string",
+               "description": "The date and time of when the lead label was last updated. In ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ.",
+               "format": "date-time"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": "f08b42a0-4e75-11ea-9643-03698ef1cfd6",
+            "name": "Hot",
+            "color": "red",
+            "add_time": "2020-02-13T15:31:44.000Z",
+            "update_time": "2020-10-14T13:11:36.000Z"
+           }
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "A resource describing an error",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "LeadNotFoundResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "description": "The description of the error"
+            },
+            "error_info": {
+             "type": "string",
+             "description": "A message describing how to solve the problem"
+            },
+            "data": {
+             "type": "object",
+             "nullable": true,
+             "example": null
+            },
+            "additional_data": {
+             "type": "object",
+             "nullable": true,
+             "example": null
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "patch",
+      "tags": [
+       "LeadLabels"
+      ],
+      "path": "/leadLabels/{id}",
+      "description": "Updates one or more properties of a lead label. Only properties included in the request will be updated.\n"
+     }
+    ],
+    "path": "/leadLabels/{id}"
+   },
+   {
+    "summary": "Delete a lead label",
+    "operationId": "deleteLeadLabel",
+    "tags": [
+     "LeadLabels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "leads:full"
+        ]
+       }
+      ],
+      "x-token-cost": 6,
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the lead label",
+        "required": true,
+        "schema": {
+         "type": "string",
+         "format": "uuid"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Successful response with id value only. Used in DELETE calls.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteLeadIdResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "format": "uuid"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": "adf21080-0e10-11eb-879b-05d71fb426ec"
+           }
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "A resource describing an error",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "LeadNotFoundResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "description": "The description of the error"
+            },
+            "error_info": {
+             "type": "string",
+             "description": "A message describing how to solve the problem"
+            },
+            "data": {
+             "type": "object",
+             "nullable": true,
+             "example": null
+            },
+            "additional_data": {
+             "type": "object",
+             "nullable": true,
+             "example": null
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "LeadLabels"
+      ],
+      "path": "/leadLabels/{id}",
+      "description": "Deletes a specific lead label."
+     }
+    ],
+    "path": "/leadLabels/{id}"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (LeadLabels) - Learn - Test - Try Now",
+   "description": "Lead labels allow you to visually categorize your leads. See details on: ✓ URL Endpoint Parameters, ✓ Responses, ✓ GET, POST, PATCH, DELETE Requests ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "LeadLabels",
+  "description": "Lead labels allow you to visually categorize your leads. There are three default lead labels: hot, cold, and warm, but you can add as many new custom labels as you want.\n"
+ }
+}

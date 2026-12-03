@@ -42,16 +42,16 @@ test("pipedrive: person, then lead linked to it, then a note with the answers; u
     const r = recorder((u) => ({ body: { data: u.endsWith("/persons") ? { id: 42 } : { id: "lead-uuid" } } }))
     const crm = pipedriveCrm({ apiToken: "t0k", companyDomain: "budy" }, r.fetchImpl)
     const ref = await crm.createLead(req)
-    assert.deepEqual(r.calls.map((c) => c.url), ["https://budy.pipedrive.com/api/v1/persons", "https://budy.pipedrive.com/api/v1/leads", "https://budy.pipedrive.com/api/v1/notes"])
+    assert.deepEqual(r.calls.map((c) => c.url), ["https://budy.pipedrive.com/api/v2/persons", "https://budy.pipedrive.com/api/v1/leads", "https://budy.pipedrive.com/api/v1/notes"])
     assert.equal((r.calls[0].init.headers as any)["x-api-token"], "t0k")
     assert.equal(JSON.parse(String(r.calls[1].init.body)).person_id, 42)
     assert.match(JSON.parse(String(r.calls[2].init.body)).content, /Inbox & scheduling/)
     assert.deepEqual(ref, { id: "lead-uuid", personId: "42", url: "https://budy.pipedrive.com/leads/inbox/lead-uuid" })
     r.calls.length = 0
     await crm.updateLead(ref, { ...req, name: "Ada", email: "ada@company.com" })
-    assert.equal(r.calls[0].url, "https://budy.pipedrive.com/api/v1/persons/42")
-    assert.equal(r.calls[0].init.method, "PUT")
-    assert.equal(JSON.parse(String(r.calls[0].init.body)).email[0].value, "ada@company.com")
+    assert.equal(r.calls[0].url, "https://budy.pipedrive.com/api/v2/persons/42")
+    assert.equal(r.calls[0].init.method, "PATCH")
+    assert.equal(JSON.parse(String(r.calls[0].init.body)).emails[0].value, "ada@company.com")
 })
 
 test("slack: message carries the key fields and escapes user text", async () => {
@@ -90,8 +90,8 @@ test("senior living: Pipedrive person has no phone when none was given, and the 
     await crm.createLead({ ...senior, answers: { ...senior.answers, phone: "" } })
     const person = JSON.parse(String(r.calls[0].init.body))
     assert.equal(person.name, "Sam Lee")
-    assert.equal(person.phone, undefined)
-    assert.equal(person.email[0].value, "sam@acme.org")
+    assert.equal(person.phones, undefined)
+    assert.equal(person.emails[0].value, "sam@acme.org")
     assert.equal(JSON.parse(String(r.calls[1].init.body)).title, "Senior Living inquiry · Sam Lee")
 })
 

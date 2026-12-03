@@ -1,0 +1,467 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/PermissionSets",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "PermissionSets",
+  "title": "PermissionSets",
+  "description": "Permission sets define what users in the account can do: which actions they are allowed to perform and which features they can access. Permission sets are app-specific, where apps are large parts of functionality, e.g., sales app, which allows accessing sales data, global permissions, which oversee cross-product features (for example contacts, insights, products) or account settings, which provides access to billing, user management, company settings and security center. Some permission sets with types such as admin and regular are pre-created for the account, while other custom ones can be created by users (depending on the tier the account is on).\n",
+  "paths": [
+   {
+    "summary": "Get all permission sets",
+    "operationId": "getPermissionSets",
+    "tags": [
+     "PermissionSets"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "app",
+        "description": "The app to filter the permission sets by",
+        "schema": {
+         "type": "string",
+         "enum": [
+          "sales",
+          "projects",
+          "campaigns",
+          "global",
+          "account_settings",
+          "partnership",
+          "nova"
+         ]
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get all permissions",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetPermissionSetsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "title": "PermissionSet",
+                "properties": {
+                 "id": {
+                  "type": "string",
+                  "description": "The ID of user permission set"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The name of the permission set"
+                 },
+                 "description": {
+                  "type": "string",
+                  "description": "The description of the permission set"
+                 },
+                 "app": {
+                  "type": "string",
+                  "description": "The app that permission set belongs to",
+                  "enum": [
+                   "sales",
+                   "projects",
+                   "campaigns",
+                   "global",
+                   "account_settings",
+                   "partnership",
+                   "nova"
+                  ]
+                 },
+                 "type": {
+                  "type": "string",
+                  "description": "The type of permission set",
+                  "enum": [
+                   "admin",
+                   "manager",
+                   "regular",
+                   "custom"
+                  ]
+                 },
+                 "assignment_count": {
+                  "type": "integer",
+                  "description": "The number of users assigned to this permission set"
+                 }
+                }
+               },
+               "description": "The array of permission set"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": "62cc4d7f-4038-4352-abf3-a8c1c822b631",
+             "name": "Deals admin",
+             "description": "See and edit all sales data (deals, leads), manage company-level sales setup (such as lost reasons and pipelines)",
+             "app": "sales",
+             "type": "admin",
+             "assignment_count": 1
+            },
+            {
+             "id": "f07d229d-088a-4144-a40f-1fe64295d180",
+             "name": "Deals regular user",
+             "description": "Access to sales data (deals, leads) and available actions may be limited depending on the custom permission setup. This set is the default for new users.",
+             "app": "sales",
+             "type": "regular",
+             "assignment_count": 3
+            },
+            {
+             "id": "233b7976-39bd-43a9-b305-ef3a2b0998e5",
+             "name": "Global admin",
+             "description": "See and edit all cross-product data (such as contacts, activities, reports) and access related features",
+             "app": "global",
+             "type": "admin",
+             "assignment_count": 1
+            },
+            {
+             "id": "ec8a42e5-1842-490d-9113-b3a3b4b1c0a9",
+             "name": "Global regular user",
+             "description": "Access to cross-product data (such as contacts, activities, reports) and available actions may be limited depending on the custom permission setup. This set is the default for new users.",
+             "app": "global",
+             "type": "regular",
+             "assignment_count": 2
+            },
+            {
+             "id": "982c5ce5-b8ba-4b47-b102-9da024f4b990",
+             "name": "Account settings",
+             "description": "Access company account level features and setup (billing, security center, company settings, user management)",
+             "app": "account_settings",
+             "type": "admin",
+             "assignment_count": 1
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "PermissionSets"
+      ],
+      "path": "/permissionSets",
+      "description": "Returns data about all permission sets."
+     }
+    ],
+    "path": "/permissionSets"
+   },
+   {
+    "summary": "Get one permission set",
+    "operationId": "getPermissionSet",
+    "tags": [
+     "PermissionSets"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 2,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the permission set",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The permission set of a specific user ID",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetPermissionSetResponse",
+           "allOf": [
+            {
+             "type": "object",
+             "title": "PermissionSet",
+             "properties": {
+              "id": {
+               "type": "string",
+               "description": "The ID of user permission set"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the permission set"
+              },
+              "description": {
+               "type": "string",
+               "description": "The description of the permission set"
+              },
+              "app": {
+               "type": "string",
+               "description": "The app that permission set belongs to",
+               "enum": [
+                "sales",
+                "projects",
+                "campaigns",
+                "global",
+                "account_settings",
+                "partnership",
+                "nova"
+               ]
+              },
+              "type": {
+               "type": "string",
+               "description": "The type of permission set",
+               "enum": [
+                "admin",
+                "manager",
+                "regular",
+                "custom"
+               ]
+              },
+              "assignment_count": {
+               "type": "integer",
+               "description": "The number of users assigned to this permission set"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "contents": {
+               "type": "array",
+               "description": "A permission assigned to this permission set",
+               "items": {
+                "type": "string"
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": "f07d229d-088a-4144-a40f-1fe64295d180",
+             "name": "Deals regular user",
+             "description": "Access to sales data (deals, leads) and available actions may be limited depending on the custom permission setup. This set is the default for new users.",
+             "app": "sales",
+             "assignment_count": 3,
+             "contents": [
+              "can_add_products",
+              "can_bulk_edit_items",
+              "can_change_visibility_of_items",
+              "can_delete_activities",
+              "can_edit_products",
+              "can_edit_shared_filters",
+              "can_export_data_from_lists",
+              "can_see_deals_list_summary",
+              "can_see_other_users",
+              "can_share_filters",
+              "can_use_api",
+              "can_use_email_tracking"
+             ]
+            }
+           ]
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "If the user ID has no assignments, then it will return NotFound",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "NotFoundResponse"
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "PermissionSets"
+      ],
+      "path": "/permissionSets/{id}",
+      "description": "Returns data about a specific permission set."
+     }
+    ],
+    "path": "/permissionSets/{id}"
+   },
+   {
+    "summary": "List permission set assignments",
+    "operationId": "getPermissionSetAssignments",
+    "tags": [
+     "PermissionSets"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the permission set",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The assignments of a specific user ID",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserAssignmentsToPermissionSetResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user in the permission set"
+                 },
+                 "permission_set_id": {
+                  "type": "string",
+                  "description": "The ID of the permission set"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The name of the permission set"
+                 }
+                }
+               },
+               "description": "An array of the assignments of the user"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "user_id": 10,
+             "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180",
+             "name": "Deals regular user"
+            }
+           ]
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "If the user ID has no assignments, then it will return NotFound",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "NotFoundResponse"
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "PermissionSets"
+      ],
+      "path": "/permissionSets/{id}/assignments",
+      "description": "Returns the list of assignments for a permission set."
+     }
+    ],
+    "path": "/permissionSets/{id}/assignments"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (PermissionSets) - Learn - Test - Try Now",
+   "description": "Permission sets define what users in the account can do. Find 'PermissionSets' details on: ✓ Query App Strings, ✓ Query Integer Params, ✓ ID Path Params ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "PermissionSets",
+  "description": "Permission sets define what users in the account can do: which actions they are allowed to perform and which features they can access. Permission sets are app-specific, where apps are large parts of functionality, e.g., sales app, which allows accessing sales data, global permissions, which oversee cross-product features (for example contacts, insights, products) or account settings, which provides access to billing, user management, company settings and security center. Some permission sets with types such as admin and regular are pre-created for the account, while other custom ones can be created by users (depending on the tier the account is on).\n"
+ }
+}

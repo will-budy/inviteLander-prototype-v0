@@ -1,0 +1,317 @@
+{
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "source": "https://developers.pipedrive.com",
+ "sitemapUrls": [
+  "https://developers.pipedrive.com/docs/api/v1",
+  "https://developers.pipedrive.com/docs/api/v1/Activities",
+  "https://developers.pipedrive.com/docs/api/v1/ActivityFields",
+  "https://developers.pipedrive.com/docs/api/v1/ActivityTypes",
+  "https://developers.pipedrive.com/docs/api/v1/Billing",
+  "https://developers.pipedrive.com/docs/api/v1/CallLogs",
+  "https://developers.pipedrive.com/docs/api/v1/Channels",
+  "https://developers.pipedrive.com/docs/api/v1/Currencies",
+  "https://developers.pipedrive.com/docs/api/v1/DealFields",
+  "https://developers.pipedrive.com/docs/api/v1/Deals",
+  "https://developers.pipedrive.com/docs/api/v1/Files",
+  "https://developers.pipedrive.com/docs/api/v1/Filters",
+  "https://developers.pipedrive.com/docs/api/v1/Goals",
+  "https://developers.pipedrive.com/docs/api/v1/ItemSearch",
+  "https://developers.pipedrive.com/docs/api/v1/LeadFields",
+  "https://developers.pipedrive.com/docs/api/v1/LeadLabels",
+  "https://developers.pipedrive.com/docs/api/v1/Leads",
+  "https://developers.pipedrive.com/docs/api/v1/LeadSources",
+  "https://developers.pipedrive.com/docs/api/v1/LegacyTeams",
+  "https://developers.pipedrive.com/docs/api/v1/Mailbox",
+  "https://developers.pipedrive.com/docs/api/v1/Meetings",
+  "https://developers.pipedrive.com/docs/api/v1/NoteFields",
+  "https://developers.pipedrive.com/docs/api/v1/Notes",
+  "https://developers.pipedrive.com/docs/api/v1/Oauth",
+  "https://developers.pipedrive.com/docs/api/v1/OrganizationFields",
+  "https://developers.pipedrive.com/docs/api/v1/OrganizationRelationships",
+  "https://developers.pipedrive.com/docs/api/v1/Organizations",
+  "https://developers.pipedrive.com/docs/api/v1/PermissionSets",
+  "https://developers.pipedrive.com/docs/api/v1/PersonFields",
+  "https://developers.pipedrive.com/docs/api/v1/Persons",
+  "https://developers.pipedrive.com/docs/api/v1/Pipelines",
+  "https://developers.pipedrive.com/docs/api/v1/ProductFields",
+  "https://developers.pipedrive.com/docs/api/v1/Products",
+  "https://developers.pipedrive.com/docs/api/v1/ProjectFields",
+  "https://developers.pipedrive.com/docs/api/v1/Projects",
+  "https://developers.pipedrive.com/docs/api/v1/ProjectTemplates",
+  "https://developers.pipedrive.com/docs/api/v1/Recents",
+  "https://developers.pipedrive.com/docs/api/v1/Roles",
+  "https://developers.pipedrive.com/docs/api/v1/Stages",
+  "https://developers.pipedrive.com/docs/api/v1/Tasks",
+  "https://developers.pipedrive.com/docs/api/v1/UserConnections",
+  "https://developers.pipedrive.com/docs/api/v1/Users",
+  "https://developers.pipedrive.com/docs/api/v1/UserSettings",
+  "https://developers.pipedrive.com/docs/api/v1/Webhooks"
+ ],
+ "entities": [
+  {
+   "name": "_root",
+   "url": "https://developers.pipedrive.com/docs/api/v1",
+   "operations": 0,
+   "markdownBytes": 6402
+  },
+  {
+   "name": "Activities",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Activities",
+   "operations": 5,
+   "markdownBytes": 15084
+  },
+  {
+   "name": "ActivityFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ActivityFields",
+   "operations": 2,
+   "markdownBytes": 5640
+  },
+  {
+   "name": "ActivityTypes",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ActivityTypes",
+   "operations": 4,
+   "markdownBytes": 7324
+  },
+  {
+   "name": "Billing",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Billing",
+   "operations": 1,
+   "markdownBytes": 4373
+  },
+  {
+   "name": "CallLogs",
+   "url": "https://developers.pipedrive.com/docs/api/v1/CallLogs",
+   "operations": 5,
+   "markdownBytes": 8471
+  },
+  {
+   "name": "Channels",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Channels",
+   "operations": 4,
+   "markdownBytes": 9173
+  },
+  {
+   "name": "Currencies",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Currencies",
+   "operations": 1,
+   "markdownBytes": 5228
+  },
+  {
+   "name": "DealFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/DealFields",
+   "operations": 9,
+   "markdownBytes": 18562
+  },
+  {
+   "name": "Deals",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Deals",
+   "operations": 32,
+   "markdownBytes": 41672
+  },
+  {
+   "name": "Files",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Files",
+   "operations": 8,
+   "markdownBytes": 9590
+  },
+  {
+   "name": "Filters",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Filters",
+   "operations": 7,
+   "markdownBytes": 10704
+  },
+  {
+   "name": "Goals",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Goals",
+   "operations": 5,
+   "markdownBytes": 12727
+  },
+  {
+   "name": "ItemSearch",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ItemSearch",
+   "operations": 2,
+   "markdownBytes": 8818
+  },
+  {
+   "name": "LeadFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/LeadFields",
+   "operations": 1,
+   "markdownBytes": 5265
+  },
+  {
+   "name": "LeadLabels",
+   "url": "https://developers.pipedrive.com/docs/api/v1/LeadLabels",
+   "operations": 4,
+   "markdownBytes": 6144
+  },
+  {
+   "name": "Leads",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Leads",
+   "operations": 10,
+   "markdownBytes": 21067
+  },
+  {
+   "name": "LeadSources",
+   "url": "https://developers.pipedrive.com/docs/api/v1/LeadSources",
+   "operations": 1,
+   "markdownBytes": 4839
+  },
+  {
+   "name": "LegacyTeams",
+   "url": "https://developers.pipedrive.com/docs/api/v1/LegacyTeams",
+   "operations": 8,
+   "markdownBytes": 8760
+  },
+  {
+   "name": "Mailbox",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Mailbox",
+   "operations": 6,
+   "markdownBytes": 8041
+  },
+  {
+   "name": "Meetings",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Meetings",
+   "operations": 2,
+   "markdownBytes": 5945
+  },
+  {
+   "name": "NoteFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/NoteFields",
+   "operations": 1,
+   "markdownBytes": 4267
+  },
+  {
+   "name": "Notes",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Notes",
+   "operations": 10,
+   "markdownBytes": 14827
+  },
+  {
+   "name": "Oauth",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Oauth",
+   "operations": 3,
+   "markdownBytes": 9566
+  },
+  {
+   "name": "OrganizationFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/OrganizationFields",
+   "operations": 9,
+   "markdownBytes": 18320
+  },
+  {
+   "name": "OrganizationRelationships",
+   "url": "https://developers.pipedrive.com/docs/api/v1/OrganizationRelationships",
+   "operations": 5,
+   "markdownBytes": 7917
+  },
+  {
+   "name": "Organizations",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Organizations",
+   "operations": 16,
+   "markdownBytes": 22352
+  },
+  {
+   "name": "PermissionSets",
+   "url": "https://developers.pipedrive.com/docs/api/v1/PermissionSets",
+   "operations": 3,
+   "markdownBytes": 6086
+  },
+  {
+   "name": "PersonFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/PersonFields",
+   "operations": 9,
+   "markdownBytes": 16756
+  },
+  {
+   "name": "Persons",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Persons",
+   "operations": 20,
+   "markdownBytes": 34492
+  },
+  {
+   "name": "Pipelines",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Pipelines",
+   "operations": 8,
+   "markdownBytes": 10333
+  },
+  {
+   "name": "ProductFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ProductFields",
+   "operations": 9,
+   "markdownBytes": 13983
+  },
+  {
+   "name": "Products",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Products",
+   "operations": 22,
+   "markdownBytes": 25792
+  },
+  {
+   "name": "ProjectFields",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ProjectFields",
+   "operations": 8,
+   "markdownBytes": 13381
+  },
+  {
+   "name": "Projects",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Projects",
+   "operations": 16,
+   "markdownBytes": 18377
+  },
+  {
+   "name": "ProjectTemplates",
+   "url": "https://developers.pipedrive.com/docs/api/v1/ProjectTemplates",
+   "operations": 2,
+   "markdownBytes": 5338
+  },
+  {
+   "name": "Recents",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Recents",
+   "operations": 1,
+   "markdownBytes": 4729
+  },
+  {
+   "name": "Roles",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Roles",
+   "operations": 12,
+   "markdownBytes": 11048
+  },
+  {
+   "name": "Stages",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Stages",
+   "operations": 6,
+   "markdownBytes": 8793
+  },
+  {
+   "name": "Tasks",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Tasks",
+   "operations": 5,
+   "markdownBytes": 9559
+  },
+  {
+   "name": "UserConnections",
+   "url": "https://developers.pipedrive.com/docs/api/v1/UserConnections",
+   "operations": 1,
+   "markdownBytes": 4304
+  },
+  {
+   "name": "Users",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Users",
+   "operations": 10,
+   "markdownBytes": 10035
+  },
+  {
+   "name": "UserSettings",
+   "url": "https://developers.pipedrive.com/docs/api/v1/UserSettings",
+   "operations": 1,
+   "markdownBytes": 4306
+  },
+  {
+   "name": "Webhooks",
+   "url": "https://developers.pipedrive.com/docs/api/v1/Webhooks",
+   "operations": 3,
+   "markdownBytes": 7153
+  }
+ ],
+ "failures": []
+}

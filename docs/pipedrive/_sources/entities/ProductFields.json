@@ -1,0 +1,2819 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/ProductFields",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "ProductFields",
+  "title": "ProductFields",
+  "description": "Product fields represent the near-complete schema for a product in the context of the company of the authorized user. Each company can have a different schema for their products, with various custom fields. In the context of using product fields as a schema for defining the data fields of a product, it must be kept in mind that some types of custom fields can have additional data fields which are not separate product fields per se. Such is the case with monetary, daterange and timerange fields – each of these fields will have one additional data field in addition to the one presented in the context of product fields. For example, if there is a monetary field with the key `ffk9s9` stored on the account, `ffk9s9` would hold the numeric value of the field, and `ffk9s9_currency` would hold the ISO currency code that goes along with the numeric value. To find out which data fields are available, fetch one product and list its keys.\n",
+  "paths": [
+   {
+    "summary": "Get all product fields",
+    "operationId": "getProductFields",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "parameters": [
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get data about all product fields",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductFieldsResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "array",
+             "description": "Array containing data for all product fields",
+             "items": {
+              "type": "object",
+              "allOf": [
+               {
+                "title": "ProductField",
+                "allOf": [
+                 {
+                  "type": "object",
+                  "required": [
+                   "name",
+                   "field_type"
+                  ],
+                  "properties": {
+                   "name": {
+                    "type": "string",
+                    "description": "The name of the field"
+                   },
+                   "options": {
+                    "type": "array",
+                    "items": {
+                     "type": "object"
+                    },
+                    "description": "When `field_type` is either `set` or `enum`, possible options must be supplied as a JSON-encoded sequential array, for example:</br>`[{\"label\":\"red\"}, {\"label\":\"blue\"}, {\"label\":\"lilac\"}]`"
+                   },
+                   "field_type": {
+                    "type": "string",
+                    "enum": [
+                     "varchar",
+                     "varchar_auto",
+                     "text",
+                     "double",
+                     "monetary",
+                     "date",
+                     "set",
+                     "enum",
+                     "user",
+                     "org",
+                     "people",
+                     "phone",
+                     "time",
+                     "timerange",
+                     "daterange",
+                     "address"
+                    ],
+                    "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a product ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>"
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "integer",
+                    "description": "The ID of the product field"
+                   },
+                   "key": {
+                    "type": "string",
+                    "description": "The key of the product field"
+                   },
+                   "order_nr": {
+                    "type": "integer",
+                    "description": "The position (index) of the product field in the detail view"
+                   },
+                   "add_time": {
+                    "type": "string",
+                    "description": "The product field creation time. Format: YYYY-MM-DD HH:MM:SS"
+                   },
+                   "update_time": {
+                    "type": "string",
+                    "description": "The product field last update time. Format: YYYY-MM-DD HH:MM:SS"
+                   },
+                   "last_updated_by_user_id": {
+                    "type": "integer",
+                    "description": "The ID of the last user to update the product field"
+                   },
+                   "created_by_user_id": {
+                    "type": "integer",
+                    "description": "The ID of the user who created the product field"
+                   },
+                   "active_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is currently active"
+                   },
+                   "edit_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field name and metadata is editable"
+                   },
+                   "add_visible_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is visible in the Add Product Modal"
+                   },
+                   "important_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is marked as important"
+                   },
+                   "bulk_edit_allowed": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field data can be edited"
+                   },
+                   "searchable_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is searchable"
+                   },
+                   "filtering_allowed": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field value can be used when filtering searches"
+                   },
+                   "sortable_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is sortable"
+                   },
+                   "mandatory_flag": {
+                    "type": "boolean",
+                    "description": "Whether or not the product field is mandatory when creating products"
+                   }
+                  }
+                 }
+                ]
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "field_type": {
+                  "type": "string",
+                  "enum": [
+                   "boolean",
+                   "double",
+                   "int",
+                   "json",
+                   "date",
+                   "daterange",
+                   "time",
+                   "timerange",
+                   "text",
+                   "varchar",
+                   "varchar_auto",
+                   "varchar_options",
+                   "address",
+                   "enum",
+                   "monetary",
+                   "phone",
+                   "set",
+                   "activity",
+                   "deal",
+                   "lead",
+                   "org",
+                   "people",
+                   "pipeline",
+                   "product",
+                   "project",
+                   "stage",
+                   "user",
+                   "billing_frequency",
+                   "picture",
+                   "price_list",
+                   "projects_board",
+                   "projects_phase",
+                   "status",
+                   "visible_to"
+                  ],
+                  "description": "List of all possible field types"
+                 }
+                }
+               }
+              ]
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "description": "Additional data for the product field, such as pagination"
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 20,
+             "key": "name",
+             "name": "Name",
+             "order_nr": 1,
+             "picklist_data": null,
+             "field_type": "varchar",
+             "add_time": "2019-11-25 13:34:03",
+             "update_time": "2019-11-25 13:34:02",
+             "last_updated_by_user_id": 1,
+             "created_by_user_id": 1,
+             "active_flag": true,
+             "edit_flag": false,
+             "index_visible_flag": true,
+             "details_visible_flag": false,
+             "add_visible_flag": true,
+             "important_flag": false,
+             "bulk_edit_allowed": true,
+             "searchable_flag": false,
+             "filtering_allowed": true,
+             "sortable_flag": true,
+             "mandatory_flag": true
+            },
+            {
+             "id": 24,
+             "key": "visible_to",
+             "name": "Visible to",
+             "order_nr": 5,
+             "field_type": "double",
+             "add_time": "2019-11-25 13:34:03",
+             "update_time": "2019-11-25 13:34:02",
+             "last_updated_by_user_id": 1,
+             "created_by_user_id": 1,
+             "active_flag": true,
+             "edit_flag": false,
+             "index_visible_flag": true,
+             "details_visible_flag": true,
+             "add_visible_flag": false,
+             "important_flag": false,
+             "bulk_edit_allowed": true,
+             "searchable_flag": false,
+             "filtering_allowed": true,
+             "sortable_flag": true,
+             "options": [
+              {
+               "id": 1,
+               "label": "Owner & followers"
+              },
+              {
+               "id": 3,
+               "label": "Entire company"
+              }
+             ],
+             "mandatory_flag": true
+            }
+           ],
+           "additional_data": {
+            "pagination": {
+             "start": 0,
+             "limit": 100,
+             "more_items_in_collection": false
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields",
+      "description": "Returns data about all product fields."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "include_fields",
+        "description": "Optional comma separated string array of additional data namespaces to include in response",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "type": "string",
+          "enum": [
+           "ui_visibility"
+          ]
+         }
+        },
+        "style": "form",
+        "explode": false
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 500,
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get all product fields",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "Whether the request was successful"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "field_name",
+               "field_code",
+               "field_type",
+               "is_custom_field",
+               "is_optional_response_field"
+              ],
+              "properties": {
+               "field_name": {
+                "type": "string",
+                "description": "The display name/label of the field"
+               },
+               "field_code": {
+                "type": "string",
+                "description": "The unique identifier for the field (40-character hash for custom fields)"
+               },
+               "field_type": {
+                "type": "string",
+                "description": "The type of the field",
+                "enum": [
+                 "int",
+                 "double",
+                 "boolean",
+                 "varchar",
+                 "text",
+                 "phone",
+                 "varchar_options",
+                 "varchar_auto",
+                 "date",
+                 "daterange",
+                 "time",
+                 "timerange",
+                 "enum",
+                 "set",
+                 "address",
+                 "monetary",
+                 "deal",
+                 "deals",
+                 "lead",
+                 "org",
+                 "people",
+                 "project",
+                 "stage",
+                 "user",
+                 "activity",
+                 "json",
+                 "picture",
+                 "status",
+                 "visible_to",
+                 "price_list",
+                 "billing_frequency",
+                 "projects_board",
+                 "projects_phase"
+                ]
+               },
+               "options": {
+                "type": "array",
+                "nullable": true,
+                "description": "Array of available options for enum/set fields, null for other field types",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "oneOf": [
+                    {
+                     "type": "integer"
+                    },
+                    {
+                     "type": "string"
+                    }
+                   ],
+                   "description": "The option ID (integer for custom fields, string for built-in fields)"
+                  },
+                  "label": {
+                   "type": "string",
+                   "description": "The option display label"
+                  },
+                  "color": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "Optional color code for the option"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "format": "date-time",
+                   "nullable": true,
+                   "description": "When the option was last updated"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "format": "date-time",
+                   "nullable": true,
+                   "description": "When the option was created"
+                  }
+                 }
+                }
+               },
+               "subfields": {
+                "type": "array",
+                "nullable": true,
+                "description": "Array of subfields for complex field types (address, monetary), null for simple field types",
+                "items": {
+                 "type": "object",
+                 "properties": {
+                  "field_code": {
+                   "type": "string",
+                   "description": "The subfield identifier"
+                  },
+                  "field_name": {
+                   "type": "string",
+                   "description": "The subfield display name"
+                  },
+                  "field_type": {
+                   "type": "string",
+                   "description": "The subfield type"
+                  }
+                 }
+                }
+               },
+               "is_custom_field": {
+                "type": "boolean",
+                "description": "Whether this is a user-created custom field"
+               },
+               "is_optional_response_field": {
+                "type": "boolean",
+                "description": "Whether this field is not returned by default in entity responses"
+               },
+               "ui_visibility": {
+                "type": "object",
+                "description": "UI visibility settings (only included when requested via include_fields parameter)",
+                "properties": {
+                 "add_visible_flag": {
+                  "type": "boolean",
+                  "description": "Whether the field is shown in the add modal"
+                 },
+                 "details_visible_flag": {
+                  "type": "boolean",
+                  "description": "Whether the field is shown in the details view (read-only)"
+                 }
+                }
+               }
+              }
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "next_cursor": {
+               "type": "string",
+               "nullable": true,
+               "description": "Base64url-encoded cursor for fetching the next page of results, null if no more pages"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "field_name": "Product Name",
+             "field_code": "name",
+             "field_type": "varchar",
+             "options": null,
+             "subfields": null,
+             "is_custom_field": false,
+             "is_optional_response_field": false,
+             "ui_visibility": {
+              "add_visible_flag": true,
+              "details_visible_flag": true
+             }
+            },
+            {
+             "field_name": "Price",
+             "field_code": "40characterhashforcustomfieldidentifier",
+             "field_type": "monetary",
+             "options": null,
+             "subfields": [
+              {
+               "field_code": "value",
+               "field_name": "Amount of Price",
+               "field_type": "double"
+              },
+              {
+               "field_code": "currency",
+               "field_name": "Currency of Price",
+               "field_type": "varchar"
+              }
+             ],
+             "is_custom_field": true,
+             "is_optional_response_field": false,
+             "ui_visibility": {
+              "add_visible_flag": true,
+              "details_visible_flag": true
+             }
+            },
+            {
+             "field_name": "Categories",
+             "field_code": "40characterhashforcustomfieldcategories",
+             "field_type": "set",
+             "options": [
+              {
+               "id": 1,
+               "label": "Software",
+               "color": "blue"
+              },
+              {
+               "id": 2,
+               "label": "Hardware",
+               "color": "green"
+              },
+              {
+               "id": 3,
+               "label": "Services",
+               "color": "orange"
+              }
+             ],
+             "subfields": null,
+             "is_custom_field": true,
+             "is_optional_response_field": false,
+             "ui_visibility": {
+              "add_visible_flag": true,
+              "details_visible_flag": true
+             }
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields",
+      "description": "Returns metadata about all product fields in the company."
+     }
+    ],
+    "path": "/productFields"
+   },
+   {
+    "summary": "Get one product field",
+    "operationId": "getProductField",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 2,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product field",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get the data for a single product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductFieldResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "ProductField",
+               "allOf": [
+                {
+                 "type": "object",
+                 "required": [
+                  "name",
+                  "field_type"
+                 ],
+                 "properties": {
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the field"
+                  },
+                  "options": {
+                   "type": "array",
+                   "items": {
+                    "type": "object"
+                   },
+                   "description": "When `field_type` is either `set` or `enum`, possible options must be supplied as a JSON-encoded sequential array, for example:</br>`[{\"label\":\"red\"}, {\"label\":\"blue\"}, {\"label\":\"lilac\"}]`"
+                  },
+                  "field_type": {
+                   "type": "string",
+                   "enum": [
+                    "varchar",
+                    "varchar_auto",
+                    "text",
+                    "double",
+                    "monetary",
+                    "date",
+                    "set",
+                    "enum",
+                    "user",
+                    "org",
+                    "people",
+                    "phone",
+                    "time",
+                    "timerange",
+                    "daterange",
+                    "address"
+                   ],
+                   "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a product ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product field"
+                  },
+                  "key": {
+                   "type": "string",
+                   "description": "The key of the product field"
+                  },
+                  "order_nr": {
+                   "type": "integer",
+                   "description": "The position (index) of the product field in the detail view"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The product field creation time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The product field last update time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "last_updated_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the last user to update the product field"
+                  },
+                  "created_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the user who created the product field"
+                  },
+                  "active_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is currently active"
+                  },
+                  "edit_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field name and metadata is editable"
+                  },
+                  "add_visible_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is visible in the Add Product Modal"
+                  },
+                  "important_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is marked as important"
+                  },
+                  "bulk_edit_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field data can be edited"
+                  },
+                  "searchable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is searchable"
+                  },
+                  "filtering_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field value can be used when filtering searches"
+                  },
+                  "sortable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is sortable"
+                  },
+                  "mandatory_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is mandatory when creating products"
+                  }
+                 }
+                }
+               ]
+              }
+             ],
+             "description": "All data for the product field"
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 32,
+            "key": "397b0f545d134b479a5485041b33b0f0f3da2333",
+            "name": "Color",
+            "order_nr": 13,
+            "field_type": "enum",
+            "add_time": "2019-12-20 11:01:24",
+            "update_time": "2019-12-20 11:01:24",
+            "last_updated_by_user_id": 10999910,
+            "created_by_user_id": 10999910,
+            "active_flag": true,
+            "edit_flag": true,
+            "index_visible_flag": true,
+            "details_visible_flag": true,
+            "add_visible_flag": true,
+            "important_flag": false,
+            "bulk_edit_allowed": true,
+            "searchable_flag": false,
+            "filtering_allowed": true,
+            "sortable_flag": true,
+            "options": [
+             {
+              "id": 9,
+              "label": "red"
+             },
+             {
+              "id": 10,
+              "label": "blue"
+             },
+             {
+              "id": 11,
+              "label": "lilac"
+             }
+            ],
+            "mandatory_flag": false
+           }
+          }
+         }
+        }
+       },
+       "410": {
+        "description": "The product field with the specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "The field is not found"
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{id}",
+      "description": "Returns data about a specific product field."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 1,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       },
+       {
+        "in": "query",
+        "name": "include_fields",
+        "description": "Optional comma separated string array of additional data namespaces to include in response",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "type": "string",
+          "enum": [
+           "ui_visibility"
+          ]
+         }
+        },
+        "style": "form",
+        "explode": false
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get one product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "Whether the request was successful"
+            },
+            "data": {
+             "type": "object",
+             "required": [
+              "field_name",
+              "field_code",
+              "field_type",
+              "is_custom_field",
+              "is_optional_response_field"
+             ],
+             "properties": {
+              "field_name": {
+               "type": "string",
+               "description": "The display name/label of the field"
+              },
+              "field_code": {
+               "type": "string",
+               "description": "The unique identifier for the field (40-character hash for custom fields)"
+              },
+              "field_type": {
+               "type": "string",
+               "description": "The type of the field",
+               "enum": [
+                "int",
+                "double",
+                "boolean",
+                "varchar",
+                "text",
+                "phone",
+                "varchar_options",
+                "varchar_auto",
+                "date",
+                "daterange",
+                "time",
+                "timerange",
+                "enum",
+                "set",
+                "address",
+                "monetary",
+                "deal",
+                "deals",
+                "lead",
+                "org",
+                "people",
+                "project",
+                "stage",
+                "user",
+                "activity",
+                "json",
+                "picture",
+                "status",
+                "visible_to",
+                "price_list",
+                "billing_frequency",
+                "projects_board",
+                "projects_phase"
+               ]
+              },
+              "options": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of available options for enum/set fields, null for other field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "oneOf": [
+                   {
+                    "type": "integer"
+                   },
+                   {
+                    "type": "string"
+                   }
+                  ],
+                  "description": "The option ID (integer for custom fields, string for built-in fields)"
+                 },
+                 "label": {
+                  "type": "string",
+                  "description": "The option display label"
+                 },
+                 "color": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Optional color code for the option"
+                 },
+                 "update_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was last updated"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was created"
+                 }
+                }
+               }
+              },
+              "subfields": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of subfields for complex field types (address, monetary), null for simple field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "field_code": {
+                  "type": "string",
+                  "description": "The subfield identifier"
+                 },
+                 "field_name": {
+                  "type": "string",
+                  "description": "The subfield display name"
+                 },
+                 "field_type": {
+                  "type": "string",
+                  "description": "The subfield type"
+                 }
+                }
+               }
+              },
+              "is_custom_field": {
+               "type": "boolean",
+               "description": "Whether this is a user-created custom field"
+              },
+              "is_optional_response_field": {
+               "type": "boolean",
+               "description": "Whether this field is not returned by default in entity responses"
+              },
+              "ui_visibility": {
+               "type": "object",
+               "description": "UI visibility settings (only included when requested via include_fields parameter)",
+               "properties": {
+                "add_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the add modal"
+                },
+                "details_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the details view (read-only)"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "field_name": "Product Name",
+            "field_code": "name",
+            "field_type": "varchar",
+            "options": null,
+            "subfields": null,
+            "is_custom_field": false,
+            "is_optional_response_field": false,
+            "ui_visibility": {
+             "add_visible_flag": true,
+             "details_visible_flag": true
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}",
+      "description": "Returns metadata about a specific product field."
+     }
+    ],
+    "path": "/productFields/{id}"
+   },
+   {
+    "summary": "Add a new product field",
+    "operationId": "addProductField",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object",
+          "required": [
+           "name",
+           "field_type"
+          ],
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the field"
+           },
+           "options": {
+            "type": "array",
+            "items": {
+             "type": "object"
+            },
+            "description": "When `field_type` is either `set` or `enum`, possible options must be supplied as a JSON-encoded sequential array, for example:</br>`[{\"label\":\"red\"}, {\"label\":\"blue\"}, {\"label\":\"lilac\"}]`"
+           },
+           "field_type": {
+            "type": "string",
+            "enum": [
+             "varchar",
+             "varchar_auto",
+             "text",
+             "double",
+             "monetary",
+             "date",
+             "set",
+             "enum",
+             "user",
+             "org",
+             "people",
+             "phone",
+             "time",
+             "timerange",
+             "daterange",
+             "address"
+            ],
+            "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a product ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Get the data for a single product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductFieldResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "ProductField",
+               "allOf": [
+                {
+                 "type": "object",
+                 "required": [
+                  "name",
+                  "field_type"
+                 ],
+                 "properties": {
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the field"
+                  },
+                  "options": {
+                   "type": "array",
+                   "items": {
+                    "type": "object"
+                   },
+                   "description": "When `field_type` is either `set` or `enum`, possible options must be supplied as a JSON-encoded sequential array, for example:</br>`[{\"label\":\"red\"}, {\"label\":\"blue\"}, {\"label\":\"lilac\"}]`"
+                  },
+                  "field_type": {
+                   "type": "string",
+                   "enum": [
+                    "varchar",
+                    "varchar_auto",
+                    "text",
+                    "double",
+                    "monetary",
+                    "date",
+                    "set",
+                    "enum",
+                    "user",
+                    "org",
+                    "people",
+                    "phone",
+                    "time",
+                    "timerange",
+                    "daterange",
+                    "address"
+                   ],
+                   "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a product ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product field"
+                  },
+                  "key": {
+                   "type": "string",
+                   "description": "The key of the product field"
+                  },
+                  "order_nr": {
+                   "type": "integer",
+                   "description": "The position (index) of the product field in the detail view"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The product field creation time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The product field last update time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "last_updated_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the last user to update the product field"
+                  },
+                  "created_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the user who created the product field"
+                  },
+                  "active_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is currently active"
+                  },
+                  "edit_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field name and metadata is editable"
+                  },
+                  "add_visible_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is visible in the Add Product Modal"
+                  },
+                  "important_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is marked as important"
+                  },
+                  "bulk_edit_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field data can be edited"
+                  },
+                  "searchable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is searchable"
+                  },
+                  "filtering_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field value can be used when filtering searches"
+                  },
+                  "sortable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is sortable"
+                  },
+                  "mandatory_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is mandatory when creating products"
+                  }
+                 }
+                }
+               ]
+              }
+             ],
+             "description": "All data for the product field"
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 32,
+            "key": "397b0f545d134b479a5485041b33b0f0f3da2333",
+            "name": "Color",
+            "order_nr": 13,
+            "field_type": "enum",
+            "add_time": "2019-12-20 11:01:24",
+            "update_time": "2019-12-20 11:01:24",
+            "last_updated_by_user_id": 10999910,
+            "created_by_user_id": 10999910,
+            "active_flag": true,
+            "edit_flag": true,
+            "index_visible_flag": true,
+            "details_visible_flag": true,
+            "add_visible_flag": true,
+            "important_flag": false,
+            "bulk_edit_allowed": true,
+            "searchable_flag": false,
+            "filtering_allowed": true,
+            "sortable_flag": true,
+            "options": [
+             {
+              "id": 9,
+              "label": "red"
+             },
+             {
+              "id": 10,
+              "label": "blue"
+             },
+             {
+              "id": 11,
+              "label": "lilac"
+             }
+            ],
+            "mandatory_flag": false
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields",
+      "description": "Adds a new product field. For more information, see the tutorial for <a href=\"https://pipedrive.readme.io/docs/adding-a-new-custom-field\" target=\"_blank\" rel=\"noopener noreferrer\">adding a new custom field</a>."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "requestBody": {
+       "required": true,
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object",
+          "required": [
+           "field_name",
+           "field_type"
+          ],
+          "properties": {
+           "field_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Field name"
+           },
+           "field_type": {
+            "type": "string",
+            "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a person ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>",
+            "enum": [
+             "varchar",
+             "text",
+             "double",
+             "phone",
+             "date",
+             "daterange",
+             "time",
+             "timerange",
+             "set",
+             "enum",
+             "varchar_auto",
+             "address",
+             "monetary",
+             "org",
+             "people",
+             "user"
+            ]
+           },
+           "options": {
+            "type": "array",
+            "description": "Field options (required for enum and set field types)",
+            "items": {
+             "type": "object",
+             "required": [
+              "label"
+             ],
+             "properties": {
+              "label": {
+               "type": "string",
+               "description": "The option label"
+              }
+             }
+            }
+           },
+           "ui_visibility": {
+            "type": "object",
+            "description": "UI visibility settings for the field. Controls where the field appears in the Pipedrive web UI. Note that products have a simpler visibility model than other entity types.",
+            "additionalProperties": true,
+            "properties": {
+             "add_visible_flag": {
+              "type": "boolean",
+              "description": "Whether the field is shown in the add product modal. Default is false. Cannot be set to false for the 'name' system field.",
+              "default": false
+             },
+             "details_visible_flag": {
+              "type": "boolean",
+              "description": "Whether the field is shown in the product details view. Default is true.",
+              "default": true
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Create one product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "Whether the request was successful"
+            },
+            "data": {
+             "type": "object",
+             "required": [
+              "field_name",
+              "field_code",
+              "field_type",
+              "is_custom_field",
+              "is_optional_response_field"
+             ],
+             "properties": {
+              "field_name": {
+               "type": "string",
+               "description": "The display name/label of the field"
+              },
+              "field_code": {
+               "type": "string",
+               "description": "The unique identifier for the field (40-character hash for custom fields)"
+              },
+              "field_type": {
+               "type": "string",
+               "description": "The type of the field",
+               "enum": [
+                "int",
+                "double",
+                "boolean",
+                "varchar",
+                "text",
+                "phone",
+                "varchar_options",
+                "varchar_auto",
+                "date",
+                "daterange",
+                "time",
+                "timerange",
+                "enum",
+                "set",
+                "address",
+                "monetary",
+                "deal",
+                "deals",
+                "lead",
+                "org",
+                "people",
+                "project",
+                "stage",
+                "user",
+                "activity",
+                "json",
+                "picture",
+                "status",
+                "visible_to",
+                "price_list",
+                "billing_frequency",
+                "projects_board",
+                "projects_phase"
+               ]
+              },
+              "options": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of available options for enum/set fields, null for other field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "oneOf": [
+                   {
+                    "type": "integer"
+                   },
+                   {
+                    "type": "string"
+                   }
+                  ],
+                  "description": "The option ID (integer for custom fields, string for built-in fields)"
+                 },
+                 "label": {
+                  "type": "string",
+                  "description": "The option display label"
+                 },
+                 "color": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Optional color code for the option"
+                 },
+                 "update_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was last updated"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was created"
+                 }
+                }
+               }
+              },
+              "subfields": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of subfields for complex field types (address, monetary), null for simple field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "field_code": {
+                  "type": "string",
+                  "description": "The subfield identifier"
+                 },
+                 "field_name": {
+                  "type": "string",
+                  "description": "The subfield display name"
+                 },
+                 "field_type": {
+                  "type": "string",
+                  "description": "The subfield type"
+                 }
+                }
+               }
+              },
+              "is_custom_field": {
+               "type": "boolean",
+               "description": "Whether this is a user-created custom field"
+              },
+              "is_optional_response_field": {
+               "type": "boolean",
+               "description": "Whether this field is not returned by default in entity responses"
+              },
+              "ui_visibility": {
+               "type": "object",
+               "description": "UI visibility settings (only included when requested via include_fields parameter)",
+               "properties": {
+                "add_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the add modal"
+                },
+                "details_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the details view (read-only)"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "field_name": "Categories",
+            "field_code": "946947d1b02fd3ef20798d6112ec5d895a686a21",
+            "field_type": "set",
+            "options": [
+             {
+              "id": 1,
+              "label": "Software",
+              "color": "blue"
+             },
+             {
+              "id": 2,
+              "label": "Hardware",
+              "color": "green"
+             },
+             {
+              "id": 3,
+              "label": "Services",
+              "color": "orange"
+             }
+            ],
+            "subfields": null,
+            "is_custom_field": true,
+            "is_optional_response_field": false,
+            "ui_visibility": {
+             "add_visible_flag": true,
+             "details_visible_flag": true
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields",
+      "description": "Creates a new product custom field."
+     }
+    ],
+    "path": "/productFields"
+   },
+   {
+    "summary": "Add product field options in bulk",
+    "operationId": "addProductFieldOptions",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "requestBody": {
+       "required": true,
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "array",
+          "description": "Array of options to add. Each item must contain a label. At least one option is required.",
+          "items": {
+           "type": "object",
+           "required": [
+            "label"
+           ],
+           "properties": {
+            "label": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 255,
+             "description": "The display label for the new option"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Field options operation result",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "id",
+               "label"
+              ],
+              "properties": {
+               "id": {
+                "type": "integer",
+                "description": "The unique identifier of the option"
+               },
+               "label": {
+                "type": "string",
+                "description": "The display label of the option"
+               }
+              }
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "nullable": true
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 4,
+             "label": "Consulting"
+            }
+           ],
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}/options",
+      "description": "Adds new options to a product custom field that supports options (enum or set field types). This operation is atomic - all options are added or none are added. Returns only the newly added options."
+     }
+    ],
+    "path": "/productFields/{field_code}/options"
+   },
+   {
+    "summary": "Update a product field",
+    "operationId": "updateProductField",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product field",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "UpdateProductFieldResponse",
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the field"
+           },
+           "options": {
+            "type": "array",
+            "items": {
+             "type": "object"
+            },
+            "description": "When `field_type` is either set or enum, possible options on update must be supplied as an array of objects each containing id and label, for example: [{\"id\":1, \"label\":\"red\"},{\"id\":2, \"label\":\"blue\"},{\"id\":3, \"label\":\"lilac\"}]"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Get the data for a single product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductFieldResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "ProductField",
+               "allOf": [
+                {
+                 "type": "object",
+                 "required": [
+                  "name",
+                  "field_type"
+                 ],
+                 "properties": {
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the field"
+                  },
+                  "options": {
+                   "type": "array",
+                   "items": {
+                    "type": "object"
+                   },
+                   "description": "When `field_type` is either `set` or `enum`, possible options must be supplied as a JSON-encoded sequential array, for example:</br>`[{\"label\":\"red\"}, {\"label\":\"blue\"}, {\"label\":\"lilac\"}]`"
+                  },
+                  "field_type": {
+                   "type": "string",
+                   "enum": [
+                    "varchar",
+                    "varchar_auto",
+                    "text",
+                    "double",
+                    "monetary",
+                    "date",
+                    "set",
+                    "enum",
+                    "user",
+                    "org",
+                    "people",
+                    "phone",
+                    "time",
+                    "timerange",
+                    "daterange",
+                    "address"
+                   ],
+                   "description": "The type of the field<table><tr><th>Value</th><th>Description</th></tr><tr><td>`varchar`</td><td>Text (up to 255 characters)</td><tr><td>`varchar_auto`</td><td>Autocomplete text (up to 255 characters)</td><tr><td>`text`</td><td>Long text (up to 65k characters)</td><tr><td>`double`</td><td>Numeric value</td><tr><td>`monetary`</td><td>Monetary field (has a numeric value and a currency value)</td><tr><td>`date`</td><td>Date (format YYYY-MM-DD)</td><tr><td>`set`</td><td>Options field with a possibility of having multiple chosen options</td><tr><td>`enum`</td><td>Options field with a single possible chosen option</td><tr><td>`user`</td><td>User field (contains a user ID of another Pipedrive user)</td><tr><td>`org`</td><td>Organization field (contains an organization ID which is stored on the same account)</td><tr><td>`people`</td><td>Person field (contains a product ID which is stored on the same account)</td><tr><td>`phone`</td><td>Phone field (up to 255 numbers and/or characters)</td><tr><td>`time`</td><td>Time field (format HH:MM:SS)</td><tr><td>`timerange`</td><td>Time-range field (has a start time and end time value, both HH:MM:SS)</td><tr><td>`daterange`</td><td>Date-range field (has a start date and end date value, both YYYY-MM-DD)</td><tr><td>`address`</td><td>Address field</dd></table>"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product field"
+                  },
+                  "key": {
+                   "type": "string",
+                   "description": "The key of the product field"
+                  },
+                  "order_nr": {
+                   "type": "integer",
+                   "description": "The position (index) of the product field in the detail view"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The product field creation time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The product field last update time. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "last_updated_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the last user to update the product field"
+                  },
+                  "created_by_user_id": {
+                   "type": "integer",
+                   "description": "The ID of the user who created the product field"
+                  },
+                  "active_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is currently active"
+                  },
+                  "edit_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field name and metadata is editable"
+                  },
+                  "add_visible_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is visible in the Add Product Modal"
+                  },
+                  "important_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is marked as important"
+                  },
+                  "bulk_edit_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field data can be edited"
+                  },
+                  "searchable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is searchable"
+                  },
+                  "filtering_allowed": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field value can be used when filtering searches"
+                  },
+                  "sortable_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is sortable"
+                  },
+                  "mandatory_flag": {
+                   "type": "boolean",
+                   "description": "Whether or not the product field is mandatory when creating products"
+                  }
+                 }
+                }
+               ]
+              }
+             ],
+             "description": "All data for the product field"
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 32,
+            "key": "397b0f545d134b479a5485041b33b0f0f3da2333",
+            "name": "Color",
+            "order_nr": 13,
+            "field_type": "enum",
+            "add_time": "2019-12-20 11:01:24",
+            "update_time": "2019-12-20 11:01:24",
+            "last_updated_by_user_id": 10999910,
+            "created_by_user_id": 10999910,
+            "active_flag": true,
+            "edit_flag": true,
+            "index_visible_flag": true,
+            "details_visible_flag": true,
+            "add_visible_flag": true,
+            "important_flag": false,
+            "bulk_edit_allowed": true,
+            "searchable_flag": false,
+            "filtering_allowed": true,
+            "sortable_flag": true,
+            "options": [
+             {
+              "id": 9,
+              "label": "red"
+             },
+             {
+              "id": 10,
+              "label": "blue"
+             },
+             {
+              "id": 11,
+              "label": "lilac"
+             }
+            ],
+            "mandatory_flag": false
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "put",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{id}",
+      "description": "Updates a product field. For more information, see the tutorial for <a href=\" https://pipedrive.readme.io/docs/updating-custom-field-value \" target=\"_blank\" rel=\"noopener noreferrer\">updating custom fields' values</a>."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "requestBody": {
+       "required": true,
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+           "field_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Field name"
+           },
+           "ui_visibility": {
+            "type": "object",
+            "description": "UI visibility settings for the field. Controls where the field appears in the Pipedrive web UI. Note that products have a simpler visibility model than other entity types.",
+            "additionalProperties": true,
+            "properties": {
+             "add_visible_flag": {
+              "type": "boolean",
+              "description": "Whether the field is shown in the add product modal. Default is false. Cannot be set to false for the 'name' system field.",
+              "default": false
+             },
+             "details_visible_flag": {
+              "type": "boolean",
+              "description": "Whether the field is shown in the product details view. Default is true.",
+              "default": true
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Get one product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "Whether the request was successful"
+            },
+            "data": {
+             "type": "object",
+             "required": [
+              "field_name",
+              "field_code",
+              "field_type",
+              "is_custom_field",
+              "is_optional_response_field"
+             ],
+             "properties": {
+              "field_name": {
+               "type": "string",
+               "description": "The display name/label of the field"
+              },
+              "field_code": {
+               "type": "string",
+               "description": "The unique identifier for the field (40-character hash for custom fields)"
+              },
+              "field_type": {
+               "type": "string",
+               "description": "The type of the field",
+               "enum": [
+                "int",
+                "double",
+                "boolean",
+                "varchar",
+                "text",
+                "phone",
+                "varchar_options",
+                "varchar_auto",
+                "date",
+                "daterange",
+                "time",
+                "timerange",
+                "enum",
+                "set",
+                "address",
+                "monetary",
+                "deal",
+                "deals",
+                "lead",
+                "org",
+                "people",
+                "project",
+                "stage",
+                "user",
+                "activity",
+                "json",
+                "picture",
+                "status",
+                "visible_to",
+                "price_list",
+                "billing_frequency",
+                "projects_board",
+                "projects_phase"
+               ]
+              },
+              "options": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of available options for enum/set fields, null for other field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "id": {
+                  "oneOf": [
+                   {
+                    "type": "integer"
+                   },
+                   {
+                    "type": "string"
+                   }
+                  ],
+                  "description": "The option ID (integer for custom fields, string for built-in fields)"
+                 },
+                 "label": {
+                  "type": "string",
+                  "description": "The option display label"
+                 },
+                 "color": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Optional color code for the option"
+                 },
+                 "update_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was last updated"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "When the option was created"
+                 }
+                }
+               }
+              },
+              "subfields": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of subfields for complex field types (address, monetary), null for simple field types",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "field_code": {
+                  "type": "string",
+                  "description": "The subfield identifier"
+                 },
+                 "field_name": {
+                  "type": "string",
+                  "description": "The subfield display name"
+                 },
+                 "field_type": {
+                  "type": "string",
+                  "description": "The subfield type"
+                 }
+                }
+               }
+              },
+              "is_custom_field": {
+               "type": "boolean",
+               "description": "Whether this is a user-created custom field"
+              },
+              "is_optional_response_field": {
+               "type": "boolean",
+               "description": "Whether this field is not returned by default in entity responses"
+              },
+              "ui_visibility": {
+               "type": "object",
+               "description": "UI visibility settings (only included when requested via include_fields parameter)",
+               "properties": {
+                "add_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the add modal"
+                },
+                "details_visible_flag": {
+                 "type": "boolean",
+                 "description": "Whether the field is shown in the details view (read-only)"
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "field_name": "Product Name",
+            "field_code": "name",
+            "field_type": "varchar",
+            "options": null,
+            "subfields": null,
+            "is_custom_field": false,
+            "is_optional_response_field": false,
+            "ui_visibility": {
+             "add_visible_flag": true,
+             "details_visible_flag": true
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "patch",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}",
+      "description": "Updates a product custom field. The field_code and field_type cannot be changed. At least one field must be provided in the request body."
+     }
+    ],
+    "path": "/productFields/{id}"
+   },
+   {
+    "summary": "Update product field options in bulk",
+    "operationId": "updateProductFieldOptions",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "requestBody": {
+       "required": true,
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "array",
+          "description": "Array of options to update. Each item must contain an ID and the updated label. At least one option is required. The entire request fails if any option does not exist.",
+          "items": {
+           "type": "object",
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "integer",
+             "description": "The unique identifier of the option to update"
+            },
+            "label": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 255,
+             "description": "The new display label for the option"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Field options operation result",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "id",
+               "label"
+              ],
+              "properties": {
+               "id": {
+                "type": "integer",
+                "description": "The unique identifier of the option"
+               },
+               "label": {
+                "type": "string",
+                "description": "The display label of the option"
+               }
+              }
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "nullable": true
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 4,
+             "label": "Consulting"
+            }
+           ],
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "patch",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}/options",
+      "description": "Updates existing options for a product custom field. This operation is atomic and fails if any of the specified option IDs do not exist. Returns only the updated options."
+     }
+    ],
+    "path": "/productFields/{field_code}/options"
+   },
+   {
+    "summary": "Delete multiple product fields in bulk",
+    "operationId": "deleteProductFields",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "ids",
+        "required": true,
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "type": "integer"
+         }
+        },
+        "style": "form",
+        "explode": false,
+        "description": "The comma-separated field IDs to delete"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Mark multiple product fields as deleted",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductFieldsResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "array",
+               "description": "Array of all the IDs of the deleted product fields",
+               "items": {
+                "type": "integer"
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": [
+             32,
+             35
+            ]
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields",
+      "description": "Marks multiple fields as deleted."
+     }
+    ],
+    "path": "/productFields"
+   },
+   {
+    "summary": "Delete product field options in bulk",
+    "operationId": "deleteProductFieldOptions",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 3,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "requestBody": {
+       "required": true,
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "array",
+          "description": "Array of option IDs to delete. Each item must contain an ID of the option to delete. At least one option ID is required. The entire request fails if any option does not exist.",
+          "items": {
+           "type": "object",
+           "required": [
+            "id"
+           ],
+           "properties": {
+            "id": {
+             "type": "integer",
+             "description": "The unique identifier of the option to delete"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Field options operation result",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "id",
+               "label"
+              ],
+              "properties": {
+               "id": {
+                "type": "integer",
+                "description": "The unique identifier of the option"
+               },
+               "label": {
+                "type": "string",
+                "description": "The display label of the option"
+               }
+              }
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "nullable": true
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 4,
+             "label": "Consulting"
+            }
+           ],
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}/options",
+      "description": "Removes existing options from a product custom field. This operation is atomic and fails if any of the specified option IDs do not exist. Returns only the deleted options."
+     }
+    ],
+    "path": "/productFields/{field_code}/options"
+   },
+   {
+    "summary": "Delete a product field",
+    "operationId": "deleteProductField",
+    "tags": [
+     "ProductFields"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 6,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "product-fields:full",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product field",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Delete a product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductFieldResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "allOf": [
+                {
+                 "type": "integer"
+                }
+               ],
+               "description": "The ID of the deleted product field"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 32
+           }
+          }
+         }
+        }
+       },
+       "410": {
+        "description": "The product field with the specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "The field is not found"
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{id}",
+      "description": "Marks a product field as deleted. For more information, see the tutorial for <a href=\"https://pipedrive.readme.io/docs/deleting-a-custom-field\" target=\"_blank\" rel=\"noopener noreferrer\">deleting a custom field</a>."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 3,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full",
+         "product-fields:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "field_code",
+        "description": "The unique code identifying the field",
+        "required": true,
+        "schema": {
+         "type": "string"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Delete one product field",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "Whether the request was successful"
+            },
+            "data": {
+             "type": "object",
+             "required": [
+              "field_name",
+              "field_code",
+              "field_type",
+              "is_custom_field",
+              "is_optional_response_field"
+             ],
+             "properties": {
+              "field_name": {
+               "type": "string",
+               "description": "The display name/label of the field"
+              },
+              "field_code": {
+               "type": "string",
+               "description": "The unique identifier for the field (40-character hash for custom fields)"
+              },
+              "field_type": {
+               "type": "string",
+               "description": "The type of the field"
+              },
+              "options": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of available options for enum/set fields, null for other field types",
+               "items": {
+                "type": "object"
+               }
+              },
+              "subfields": {
+               "type": "array",
+               "nullable": true,
+               "description": "Array of subfields for complex field types (address, monetary), null for simple field types",
+               "items": {
+                "type": "object"
+               }
+              },
+              "is_custom_field": {
+               "type": "boolean",
+               "description": "Whether this is a user-created custom field"
+              },
+              "is_optional_response_field": {
+               "type": "boolean",
+               "description": "Whether this field is not returned by default in entity responses"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "field_name": "Custom text field",
+            "field_code": "946947d1b02fd3ef20798d6112ec5d895a686a21",
+            "field_type": "varchar",
+            "options": null,
+            "subfields": null,
+            "is_custom_field": true,
+            "is_optional_response_field": false
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "ProductFields"
+      ],
+      "path": "/productFields/{field_code}",
+      "description": "Marks a custom field as deleted."
+     }
+    ],
+    "path": "/productFields/{id}"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (ProductFields) - Learn - Test - Try Now",
+   "description": "Product fields represent the near-complete schema for a product. Explore: ✓ GET, POST, PUT, DELETE Requests, ✓ Path and Query Params, ✓ Strings/Arrays ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "ProductFields",
+  "description": "Product fields represent the near-complete schema for a product in the context of the company of the authorized user. Each company can have a different schema for their products, with various custom fields. In the context of using product fields as a schema for defining the data fields of a product, it must be kept in mind that some types of custom fields can have additional data fields which are not separate product fields per se. Such is the case with monetary, daterange and timerange fields – each of these fields will have one additional data field in addition to the one presented in the context of product fields. For example, if there is a monetary field with the key `ffk9s9` stored on the account, `ffk9s9` would hold the numeric value of the field, and `ffk9s9_currency` would hold the ISO currency code that goes along with the numeric value. To find out which data fields are available, fetch one product and list its keys.\n"
+ }
+}

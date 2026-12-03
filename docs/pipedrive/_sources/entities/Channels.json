@@ -1,0 +1,819 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/Channels",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "Channels",
+  "title": "Channels",
+  "description": "Channels API allows you to integrate your existing messaging channels into Pipedrive through [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension). It enables you to manage and interact with the channel’s conversations, participants and messages inside Pipedrive Messaging inbox: get the historical conversation, receive and send new messages. These endpoints are accessible only through **Messengers integration** OAuth scope together with Messaging manifest in building the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension).\n",
+  "paths": [
+   {
+    "summary": "Add a channel",
+    "operationId": "addChannel",
+    "tags": [
+     "Channels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "deprecated": true,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "messengers-integration"
+        ]
+       }
+      ],
+      "x-token-cost": 10,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object",
+          "required": [
+           "name",
+           "provider_channel_id"
+          ],
+          "properties": {
+           "name": {
+            "type": "string",
+            "example": "My Channel",
+            "description": "The name of the channel"
+           },
+           "provider_channel_id": {
+            "type": "string",
+            "description": "The channel ID"
+           },
+           "avatar_url": {
+            "type": "string",
+            "format": "url",
+            "description": "The URL for an icon that represents your channel"
+           },
+           "template_support": {
+            "type": "boolean",
+            "description": "If true, enables templates logic on UI. Requires getTemplates endpoint implemented. Find out more [here](https://pipedrive.readme.io/docs/implementing-messaging-app-extension).",
+            "default": false
+           },
+           "provider_type": {
+            "type": "string",
+            "enum": [
+             "facebook",
+             "whatsapp",
+             "other"
+            ],
+            "default": "other",
+            "description": "It controls the icons (like the icon next to the conversation)"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The channel registered",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "AddChannelResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": true
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "description": "The unique channel ID used internally in omnichannel-api and the frontend of the extension"
+              },
+              "name": {
+               "type": "string",
+               "example": "My Channel",
+               "description": "The name of the channel"
+              },
+              "avatar_url": {
+               "type": "string",
+               "example": "http://some-domain.com/test.jpg",
+               "description": "The URL for an icon that represents your channel"
+              },
+              "provider_channel_id": {
+               "type": "string",
+               "format": "string",
+               "description": "The channel ID you specified while creating the channel"
+              },
+              "marketplace_client_id": {
+               "type": "string",
+               "description": "The client_id of your app in Pipedrive marketplace"
+              },
+              "pd_company_id": {
+               "type": "integer",
+               "example": 1,
+               "description": "The ID of the user's company in Pipedrive"
+              },
+              "pd_user_id": {
+               "type": "integer",
+               "example": 1,
+               "description": "The ID of the user in Pipedrive"
+              },
+              "created_at": {
+               "type": "string",
+               "format": "date-time",
+               "description": "The date and time when your channel was created in the API"
+              },
+              "provider_type": {
+               "type": "string",
+               "enum": [
+                "facebook",
+                "whatsapp",
+                "other"
+               ],
+               "description": "Value of the provider_type sent to this endpoint"
+              },
+              "template_support": {
+               "type": "boolean",
+               "description": "Value of the template_support sent to this endpoint"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": "e283f878-7ef9-4294-8e5c-04a7d003fd92",
+            "name": "My Channel",
+            "avatar_url": "http://my-domain.com/images/test.png",
+            "provider_channel_id": "e283f878-7ef9-4294-8e5c-04a7d003fd92",
+            "marketplace_client_id": "57da5c3c55a82bb4",
+            "pd_company_id": 123,
+            "pd_user_id": 321,
+            "created_at": "2022-03-01 00:00:00",
+            "provider_type": "other",
+            "template_support": false
+           }
+          }
+         }
+        }
+       },
+       "400": {
+        "description": "Bad Request",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "AddChannelBadRequestResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Expected { name: string; avatar_url?: string; provider_channel_id: string; }, but was incompatible",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "INVALID_BODY",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "AddChannelForbiddenErrorResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Only admins can register channels",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "ADMIN_ONLY",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Channels"
+      ],
+      "path": "/channels",
+      "description": "Adds a new messaging channel, only admins are able to register new channels. It will use the getConversations endpoint to fetch conversations, participants and messages afterward. To use the endpoint, you need to have **Messengers integration** OAuth scope enabled and the Messaging manifest ready for the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension)."
+     }
+    ],
+    "path": "/channels"
+   },
+   {
+    "summary": "Receives an incoming message",
+    "operationId": "receiveMessage",
+    "tags": [
+     "Channels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "deprecated": true,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "messengers-integration"
+        ]
+       }
+      ],
+      "x-token-cost": 10,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "object",
+          "required": [
+           "id",
+           "channel_id",
+           "sender_id",
+           "conversation_id",
+           "message",
+           "status",
+           "created_at"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "description": "The ID of the message"
+           },
+           "channel_id": {
+            "type": "string",
+            "description": "The channel ID as in the provider"
+           },
+           "sender_id": {
+            "type": "string",
+            "description": "The ID of the provider's user that sent the message"
+           },
+           "conversation_id": {
+            "type": "string",
+            "description": "The ID of the conversation"
+           },
+           "message": {
+            "type": "string",
+            "description": "The body of the message"
+           },
+           "status": {
+            "type": "string",
+            "enum": [
+             "sent",
+             "delivered",
+             "read",
+             "failed"
+            ],
+            "description": "The status of the message"
+           },
+           "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date and time when the message was created in the provider, in UTC. Format: YYYY-MM-DD HH:MM"
+           },
+           "reply_by": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date and time when the message can no longer receive a reply, in UTC. Format: YYYY-MM-DD HH:MM"
+           },
+           "conversation_link": {
+            "type": "string",
+            "format": "url",
+            "description": "A URL that can open the conversation in the provider's side"
+           },
+           "attachments": {
+            "type": "array",
+            "description": "The list of attachments available in the message",
+            "items": {
+             "type": "object",
+             "required": [
+              "id",
+              "type",
+              "url"
+             ],
+             "properties": {
+              "id": {
+               "type": "string",
+               "description": "The ID of the attachment"
+              },
+              "type": {
+               "type": "string",
+               "description": "The mime-type of the attachment"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the attachment"
+              },
+              "size": {
+               "type": "number",
+               "description": "The size of the attachment"
+              },
+              "url": {
+               "type": "string",
+               "description": "A URL to the file"
+              },
+              "preview_url": {
+               "type": "string",
+               "description": "A URL to a preview picture of the file"
+              },
+              "link_expires": {
+               "type": "boolean",
+               "default": false,
+               "description": "If true, it will use the getMessageById endpoint for fetching updated attachment's urls. Find out more [here](https://pipedrive.readme.io/docs/implementing-messaging-app-extension)"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The message was registered in the conversation",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetReceiveMessageSuccessResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the request was successful or not"
+            },
+            "data": {
+             "type": "object",
+             "required": [
+              "id",
+              "channel_id",
+              "sender_id",
+              "conversation_id",
+              "message",
+              "status",
+              "created_at"
+             ],
+             "properties": {
+              "id": {
+               "type": "string",
+               "description": "The ID of the message"
+              },
+              "channel_id": {
+               "type": "string",
+               "description": "The channel ID as in the provider"
+              },
+              "sender_id": {
+               "type": "string",
+               "description": "The ID of the provider's user that sent the message"
+              },
+              "conversation_id": {
+               "type": "string",
+               "description": "The ID of the conversation"
+              },
+              "message": {
+               "type": "string",
+               "description": "The body of the message"
+              },
+              "status": {
+               "type": "string",
+               "enum": [
+                "sent",
+                "delivered",
+                "read",
+                "failed"
+               ],
+               "description": "The status of the message"
+              },
+              "created_at": {
+               "type": "string",
+               "format": "date-time",
+               "description": "The date and time when the message was created in the provider, in UTC. Format: YYYY-MM-DD HH:MM"
+              },
+              "reply_by": {
+               "type": "string",
+               "format": "date-time",
+               "description": "The date and time when the message can no longer receive a reply, in UTC. Format: YYYY-MM-DD HH:MM"
+              },
+              "conversation_link": {
+               "type": "string",
+               "format": "url",
+               "description": "A URL that can open the conversation in the provider's side"
+              },
+              "attachments": {
+               "type": "array",
+               "description": "The list of attachments available in the message",
+               "items": {
+                "type": "object",
+                "required": [
+                 "id",
+                 "type",
+                 "url"
+                ],
+                "properties": {
+                 "id": {
+                  "type": "string",
+                  "description": "The ID of the attachment"
+                 },
+                 "type": {
+                  "type": "string",
+                  "description": "The mime-type of the attachment"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The name of the attachment"
+                 },
+                 "size": {
+                  "type": "number",
+                  "description": "The size of the attachment"
+                 },
+                 "url": {
+                  "type": "string",
+                  "description": "A URL to the file"
+                 },
+                 "preview_url": {
+                  "type": "string",
+                  "description": "A URL to a preview picture of the file"
+                 },
+                 "link_expires": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "If true, it will use the getMessageById endpoint for fetching updated attachment's urls. Find out more [here](https://pipedrive.readme.io/docs/implementing-messaging-app-extension)"
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": "e283f878-7ef9-4294-8e5c-04a7d003fd92",
+            "channel_id": "a8aa4db0-91bb-4e90-b9c0-0c6291307e2f",
+            "sender_id": "5d4bd467-d847-4088-ae43-0c7614233bab",
+            "conversation_id": "063ffa46-831c-4027-a04c-b65e17f077b7",
+            "message": "This is a message",
+            "status": "sent",
+            "created_at": "2022-03-01T07:58:35.449Z",
+            "reply_by": "2022-03-01T07:58:35.449Z",
+            "conversation_link": "http://my-server.com/conversations/063ffa46-831c-4027-a04c-b65e17f077b7",
+            "attachments": [
+             {
+              "id": "b0369d1d-6b6a-4293-88b9-e2924782d47e",
+              "type": "image/png",
+              "name": "Image Name",
+              "size": 600,
+              "url": "http://my-server.com/images/b0369d1d-6b6a-4293-88b9-e2924782d47e.png",
+              "preview_url": "http://my-server.com/images/b0369d1d-6b6a-4293-88b9-e2924782d47e.preview.png"
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       "400": {
+        "description": "Bad Request",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "ReceiveMessageBadRequestErrorResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Expected { id: string; sender_id: string; conversation_id: string; conversation_link?: string; channel_id: string; created_at: string; message: string; status: unknown; attachments: { id: string; type: string; name: string | null; size: number | null; url: string; preview_url: string | null; }[]; reply_by?: string | null; }, but was incompatible",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "INVALID_RECEIVE_MESSAGE_PAYLOAD",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Channels"
+      ],
+      "path": "/channels/messages/receive",
+      "description": "Adds a message to a conversation. To use the endpoint, you need to have **Messengers integration** OAuth scope enabled and the Messaging manifest ready for the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension)."
+     }
+    ],
+    "path": "/channels/messages/receive"
+   },
+   {
+    "summary": "Delete a conversation",
+    "operationId": "deleteConversation",
+    "tags": [
+     "Channels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "deprecated": true,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "messengers-integration"
+        ]
+       }
+      ],
+      "x-token-cost": 6,
+      "parameters": [
+       {
+        "in": "path",
+        "name": "channel-id",
+        "schema": {
+         "type": "string"
+        },
+        "required": true,
+        "description": "The ID of the channel provided by the integration"
+       },
+       {
+        "in": "path",
+        "name": "conversation-id",
+        "schema": {
+         "type": "string"
+        },
+        "required": true,
+        "description": "The ID of the conversation provided by the integration"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The conversation was deleted",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": true
+            }
+           }
+          },
+          "example": {
+           "success": true
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "DeleteConversationForbiddenErrorResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Only the app owner can delete conversations",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "FORBIDDEN_USER_REQUEST",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Not Found",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "DeleteConversationNotFoundErrorResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Channel not found.",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "NOT_FOUND",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Channels"
+      ],
+      "path": "/channels/{channel-id}/conversations/{conversation-id}",
+      "description": "Deletes an existing conversation. To use the endpoint, you need to have **Messengers integration** OAuth scope enabled and the Messaging manifest ready for the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension)."
+     }
+    ],
+    "path": "/channels/{channel-id}/conversations/{conversation-id}"
+   },
+   {
+    "summary": "Delete a channel",
+    "operationId": "deleteChannel",
+    "tags": [
+     "Channels"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "deprecated": true,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "messengers-integration"
+        ]
+       }
+      ],
+      "x-token-cost": 6,
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "schema": {
+         "type": "string"
+        },
+        "required": true,
+        "description": "The ID of the channel provided by the integration"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The channel was deleted",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": true
+            }
+           }
+          },
+          "example": {
+           "success": true
+          }
+         }
+        }
+       },
+       "400": {
+        "description": "Bad Request",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "AddChannelBadRequestResponse",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "example": false
+            },
+            "error": {
+             "type": "string",
+             "example": "Expected { name: string; avatar_url?: string; provider_channel_id: string; }, but was incompatible",
+             "description": "The error description"
+            },
+            "error_info": {
+             "type": "string",
+             "example": "Please check the reference docs in https://developers.pipedrive.com/docs/api/v1"
+            },
+            "additional_data": {
+             "type": "object",
+             "properties": {
+              "code": {
+               "type": "string",
+               "example": "INVALID_BODY",
+               "description": "An error code sent by the API"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Channels"
+      ],
+      "path": "/channels/{id}",
+      "description": "Deletes an existing messenger’s channel and all related entities (conversations and messages). To use the endpoint, you need to have **Messengers integration** OAuth scope enabled and the Messaging manifest ready for the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension)."
+     }
+    ],
+    "path": "/channels/{id}"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API Integration v1 Dev References (Channels) - Learn - Test - Try Now",
+   "description": "Use Pipedrive API integration with 'Channels.' View details for: ✓ Body/Path Parameters, ✓ Responses, ✓ POST/DELETE Requests ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "Channels",
+  "description": "Channels API allows you to integrate your existing messaging channels into Pipedrive through [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension). It enables you to manage and interact with the channel’s conversations, participants and messages inside Pipedrive Messaging inbox: get the historical conversation, receive and send new messages. These endpoints are accessible only through **Messengers integration** OAuth scope together with Messaging manifest in building the [Messaging app extension](https://pipedrive.readme.io/docs/messaging-app-extension).\n"
+ }
+}

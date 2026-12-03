@@ -1,0 +1,99 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/Billing",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "Billing",
+  "title": "Billing",
+  "description": "Billing is responsible for handling your subscriptions, payments, plans and add-ons.\n",
+  "paths": [
+   {
+    "summary": "Get all add-ons for a single company",
+    "operationId": "getCompanyAddons",
+    "tags": [
+     "Billing"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "x-token-cost": 20,
+      "responses": {
+       "200": {
+        "description": "Success",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetSubscriptionAddonsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object"
+               },
+               "description": "An array of add-ons that the company has."
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "code": "leadbooster_v2"
+            },
+            {
+             "code": "prospector"
+            },
+            {
+             "code": "smart_docs_v2"
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Billing"
+      ],
+      "path": "/billing/subscriptions/addons",
+      "description": "Returns the add-ons for a single company."
+     }
+    ],
+    "path": "/billing/subscriptions/addons"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (Billing) - Learn - Test - Try Now",
+   "description": "Billing handles subscriptions, payments, plans and add-ons. View details on 'Billing' endpoints: ✓ URL Endpoint Structure, ✓ GET Requests ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "Billing",
+  "description": "Billing is responsible for handling your subscriptions, payments, plans and add-ons.\n"
+ }
+}

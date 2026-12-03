@@ -49,3 +49,7 @@ Credentials go in `.env` (git-ignored) or the host's secret store. Never in the 
 Real SMS delivery and rate behavior, Pipedrive field/pipeline mapping in your account, Slack layout in your
 workspace, and CORS/deploy behavior on the real host. The unit tests only prove our requests match the providers'
 documented shapes.
+
+## Pipedrive: documentation and skills
+
+The Pipedrive adapter is checked against the published API reference (see [docs/pipedrive/README.md](pipedrive/README.md)). Do the live-account steps in the `invite-activation` skill (`.claude/skills/invite-activation/SKILL.md`) last: sandbox smoke test, config discovery, optional webhook, production cutover, rollback.

@@ -1,0 +1,2436 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/Users",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "Users",
+  "title": "Users",
+  "description": "Users are people with access to your Pipedrive account. A user may belong to one or many Pipedrive accounts, so deleting a user from one Pipedrive account will not remove the user from the data store if he/she is connected to multiple accounts. Users should not be confused with persons.\n",
+  "paths": [
+   {
+    "summary": "Get all users",
+    "operationId": "getUsers",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of user objects",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUsersResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "title": "BaseUser",
+                "properties": {
+                 "id": {
+                  "type": "integer",
+                  "description": "The user ID"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The user name"
+                 },
+                 "default_currency": {
+                  "type": "string",
+                  "description": "The user default currency"
+                 },
+                 "locale": {
+                  "type": "string",
+                  "description": "The user locale"
+                 },
+                 "lang": {
+                  "type": "integer",
+                  "description": "The user language ID"
+                 },
+                 "email": {
+                  "type": "string",
+                  "description": "The user email"
+                 },
+                 "phone": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The user phone"
+                 },
+                 "activated": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is activated"
+                 },
+                 "last_login": {
+                  "type": "string",
+                  "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "created": {
+                  "type": "string",
+                  "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "modified": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "has_created_company": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user has created a company"
+                 },
+                 "access": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "title": "UserAccess",
+                   "properties": {
+                    "app": {
+                     "type": "string",
+                     "enum": [
+                      "global",
+                      "sales",
+                      "campaigns",
+                      "projects",
+                      "account_settings",
+                      "partnership",
+                      "nova"
+                     ],
+                     "description": "The granular app access level"
+                    },
+                    "admin": {
+                     "type": "boolean",
+                     "description": "Whether the user has admin access or not"
+                    },
+                    "permission_set_id": {
+                     "type": "string",
+                     "description": "The ID of the permission set"
+                    }
+                   }
+                  }
+                 },
+                 "active_flag": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is activated"
+                 },
+                 "timezone_name": {
+                  "type": "string",
+                  "description": "The user timezone name"
+                 },
+                 "timezone_offset": {
+                  "type": "string",
+                  "description": "The user timezone offset"
+                 },
+                 "role_id": {
+                  "type": "integer",
+                  "description": "The ID of the user role"
+                 },
+                 "icon_url": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The user icon URL"
+                 },
+                 "is_you": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                 },
+                 "is_deleted": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is deleted from the company"
+                 }
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "name": "John Doe",
+             "default_currency": "EUR",
+             "locale": "et_EE",
+             "lang": 1,
+             "email": "john@pipedrive.com",
+             "phone": "0000-0001",
+             "activated": true,
+             "last_login": "2019-11-21 08:45:56",
+             "created": "2018-11-13 09:16:26",
+             "modified": "2019-11-21 08:45:56",
+             "has_created_company": true,
+             "access": [
+              {
+               "app": "sales",
+               "admin": true,
+               "permission_set_id": "62cc4d7f-4038-4352-abf3-a8c1c822b631"
+              },
+              {
+               "app": "global",
+               "admin": true,
+               "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+              },
+              {
+               "app": "account_settings",
+               "admin": true,
+               "permission_set_id": "982c5ce5-b8ba-4b47-b102-9da024f4b990"
+              }
+             ],
+             "active_flag": true,
+             "timezone_name": "Europe/Berlin",
+             "timezone_offset": "+03:00",
+             "role_id": 1,
+             "icon_url": "https://upload.wikimedia.org/wikipedia/en/thumb/e/e0/WPVG_icon_2016.svg/1024px-WPVG_icon_2016.svg.png",
+             "is_you": true,
+             "is_deleted": false
+            },
+            {
+             "id": 2,
+             "name": "Jane Doe",
+             "default_currency": "EUR",
+             "locale": "et_EE",
+             "lang": 1,
+             "email": "jane@pipedrive.com",
+             "phone": "0000-0002",
+             "activated": true,
+             "last_login": "2019-09-11 11:43:54",
+             "created": "2019-01-22 10:43:47",
+             "modified": "2019-11-21 09:49:50",
+             "has_created_company": false,
+             "access": [
+              {
+               "app": "sales",
+               "admin": false,
+               "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180"
+              },
+              {
+               "app": "global",
+               "admin": true,
+               "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+              }
+             ],
+             "active_flag": true,
+             "timezone_name": "Europe/Berlin",
+             "timezone_offset": "+03:00",
+             "role_id": 1,
+             "icon_url": null,
+             "is_you": false,
+             "is_deleted": false
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users",
+      "description": "Returns data about all users within the company."
+     }
+    ],
+    "path": "/users"
+   },
+   {
+    "summary": "Get one user",
+    "operationId": "getUser",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 2,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The data of the user",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetUserResponseData",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "BaseUser",
+               "properties": {
+                "id": {
+                 "type": "integer",
+                 "description": "The user ID"
+                },
+                "name": {
+                 "type": "string",
+                 "description": "The user name"
+                },
+                "default_currency": {
+                 "type": "string",
+                 "description": "The user default currency"
+                },
+                "locale": {
+                 "type": "string",
+                 "description": "The user locale"
+                },
+                "lang": {
+                 "type": "integer",
+                 "description": "The user language ID"
+                },
+                "email": {
+                 "type": "string",
+                 "description": "The user email"
+                },
+                "phone": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user phone"
+                },
+                "activated": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "last_login": {
+                 "type": "string",
+                 "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "created": {
+                 "type": "string",
+                 "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "modified": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "has_created_company": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user has created a company"
+                },
+                "access": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "title": "UserAccess",
+                  "properties": {
+                   "app": {
+                    "type": "string",
+                    "enum": [
+                     "global",
+                     "sales",
+                     "campaigns",
+                     "projects",
+                     "account_settings",
+                     "partnership",
+                     "nova"
+                    ],
+                    "description": "The granular app access level"
+                   },
+                   "admin": {
+                    "type": "boolean",
+                    "description": "Whether the user has admin access or not"
+                   },
+                   "permission_set_id": {
+                    "type": "string",
+                    "description": "The ID of the permission set"
+                   }
+                  }
+                 }
+                },
+                "active_flag": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "timezone_name": {
+                 "type": "string",
+                 "description": "The user timezone name"
+                },
+                "timezone_offset": {
+                 "type": "string",
+                 "description": "The user timezone offset"
+                },
+                "role_id": {
+                 "type": "integer",
+                 "description": "The ID of the user role"
+                },
+                "icon_url": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user icon URL"
+                },
+                "is_you": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                },
+                "is_deleted": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is deleted from the company"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 2,
+            "name": "Jane Doe",
+            "default_currency": "EUR",
+            "locale": "et_EE",
+            "lang": 1,
+            "email": "jane@pipedrive.com",
+            "phone": "0000-0002",
+            "activated": true,
+            "last_login": "2019-09-11 11:43:54",
+            "created": "2019-01-22 10:43:47",
+            "modified": "2019-11-21 09:49:50",
+            "has_created_company": false,
+            "access": [
+             {
+              "app": "sales",
+              "admin": false,
+              "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180"
+             },
+             {
+              "app": "global",
+              "admin": true,
+              "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+             }
+            ],
+            "active_flag": true,
+            "timezone_name": "Europe/Berlin",
+            "timezone_offset": "+03:00",
+            "role_id": 1,
+            "icon_url": null,
+            "is_you": false,
+            "is_deleted": false
+           }
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "User with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "User not found or not accessible."
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}",
+      "description": "Returns data about a specific user within the company."
+     }
+    ],
+    "path": "/users/{id}"
+   },
+   {
+    "summary": "List followers of a user",
+    "operationId": "getUserFollowers",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of user IDs",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "userIds",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "integer"
+               },
+               "description": "The list of user IDs"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            2,
+            5,
+            8
+           ]
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}/followers",
+      "description": "Lists the followers of a specific user."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 500,
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List entity followers",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "GetFollowersResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "description": "Followers array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user following the entity"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "description": "The add time of the following"
+                 }
+                }
+               }
+              },
+              "additional_data": {
+               "type": "object",
+               "description": "The additional data of the list",
+               "properties": {
+                "next_cursor": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "user_id": 1,
+             "add_time": "2021-01-01T00:00:00Z"
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}/followers",
+      "description": "Lists users who are following the user."
+     }
+    ],
+    "path": "/users/{id}/followers"
+   },
+   {
+    "summary": "List user permissions",
+    "operationId": "getUserPermissions",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of user permissions",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserPermissionsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "properties": {
+                "can_add_custom_fields": {
+                 "type": "boolean",
+                 "description": "If the user can add custom fields"
+                },
+                "can_add_products": {
+                 "type": "boolean",
+                 "description": "If the user can add products"
+                },
+                "can_add_prospects_as_leads": {
+                 "type": "boolean",
+                 "description": "If the user can add prospects as leads"
+                },
+                "can_bulk_edit_items": {
+                 "type": "boolean",
+                 "description": "If the user can bulk edit items"
+                },
+                "can_change_visibility_of_items": {
+                 "type": "boolean",
+                 "description": "If the user can change visibility of items"
+                },
+                "can_convert_deals_to_leads": {
+                 "type": "boolean",
+                 "description": "If the user can convert deals to leads"
+                },
+                "can_create_own_workflow": {
+                 "type": "boolean",
+                 "description": "If the user can create workflows"
+                },
+                "can_delete_activities": {
+                 "type": "boolean",
+                 "description": "If the user can delete activities"
+                },
+                "can_delete_custom_fields": {
+                 "type": "boolean",
+                 "description": "If the user can delete custom fields"
+                },
+                "can_delete_deals": {
+                 "type": "boolean",
+                 "description": "If the user can delete deals"
+                },
+                "can_edit_custom_fields": {
+                 "type": "boolean",
+                 "description": "If the user can edit custom fields"
+                },
+                "can_edit_deals_closed_date": {
+                 "type": "boolean",
+                 "description": "If the user can edit deals' closed date"
+                },
+                "can_edit_products": {
+                 "type": "boolean",
+                 "description": "If the user can edit products"
+                },
+                "can_edit_shared_filters": {
+                 "type": "boolean",
+                 "description": "If the user can edit shared filters"
+                },
+                "can_export_data_from_lists": {
+                 "type": "boolean",
+                 "description": "If the user can export data from item lists"
+                },
+                "can_follow_other_users": {
+                 "type": "boolean",
+                 "description": "If the user can follow other users"
+                },
+                "can_merge_deals": {
+                 "type": "boolean",
+                 "description": "If the user can merge deals"
+                },
+                "can_merge_organizations": {
+                 "type": "boolean",
+                 "description": "If the user can merge organizations"
+                },
+                "can_merge_people": {
+                 "type": "boolean",
+                 "description": "If the user can merge people"
+                },
+                "can_modify_labels": {
+                 "type": "boolean",
+                 "description": "If the user can modify labels"
+                },
+                "can_see_company_wide_statistics": {
+                 "type": "boolean",
+                 "description": "If the user can see company-wide statistics"
+                },
+                "can_see_deals_list_summary": {
+                 "type": "boolean",
+                 "description": "If the user can see the summary on the deals page"
+                },
+                "can_see_hidden_items_names": {
+                 "type": "boolean",
+                 "description": "If the user can see the names of hidden items"
+                },
+                "can_see_other_users": {
+                 "type": "boolean",
+                 "description": "If the user can see other users"
+                },
+                "can_see_other_users_statistics": {
+                 "type": "boolean",
+                 "description": "If the user can see other users' statistics"
+                },
+                "can_see_security_dashboard": {
+                 "type": "boolean",
+                 "description": "If the user can see security dashboard"
+                },
+                "can_share_filters": {
+                 "type": "boolean",
+                 "description": "If the user can share filters"
+                },
+                "can_share_insights": {
+                 "type": "boolean",
+                 "description": "If the user can share insights"
+                },
+                "can_use_api": {
+                 "type": "boolean",
+                 "description": "If the user can use API"
+                },
+                "can_use_email_tracking": {
+                 "type": "boolean",
+                 "description": "If the user can use email tracking"
+                },
+                "can_use_import": {
+                 "type": "boolean",
+                 "description": "If the user can use import"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "can_add_custom_fields": true,
+            "can_bulk_edit_items": true,
+            "can_change_visibility_of_items": true,
+            "can_create_own_workflow": true
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}/permissions",
+      "description": "Lists aggregated permissions over all assigned permission sets for a user."
+     }
+    ],
+    "path": "/users/{id}/permissions"
+   },
+   {
+    "summary": "List role assignments",
+    "operationId": "getUserRoleAssignments",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List assignments for a role",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetRoleAssignmentsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetRoleAssignmentsResponseData",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "title": "RoleAssignment",
+                "allOf": [
+                 {
+                  "title": "baseRoleRequest",
+                  "description": "The details of the role",
+                  "type": "object",
+                  "properties": {
+                   "parent_role_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the parent role"
+                   },
+                   "name": {
+                    "type": "string",
+                    "description": "The name of the role"
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "title": "RoleAssignmentData",
+                  "properties": {
+                   "user_id": {
+                    "type": "integer",
+                    "description": "The user ID"
+                   },
+                   "role_id": {
+                    "type": "integer",
+                    "description": "The role ID"
+                   },
+                   "active_flag": {
+                    "type": "boolean",
+                    "description": "Whether the role is active or not"
+                   },
+                   "type": {
+                    "type": "string",
+                    "description": "The assignment type"
+                   }
+                  }
+                 }
+                ],
+                "description": "The assignment data of the role"
+               },
+               "description": "The role assignments"
+              },
+              "additional_data": {
+               "description": "The additional data in the role list",
+               "type": "object",
+               "properties": {
+                "pagination": {
+                 "description": "The pagination details in the role list",
+                 "type": "object",
+                 "properties": {
+                  "start": {
+                   "type": "integer",
+                   "description": "Pagination start"
+                  },
+                  "limit": {
+                   "type": "integer",
+                   "description": "Items shown per page"
+                  },
+                  "more_items_in_collection": {
+                   "type": "boolean",
+                   "description": "Whether there are more list items in the collection than displayed"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "user_id": 1234567,
+             "role_id": 2,
+             "parent_role_id": 1,
+             "name": "Admins",
+             "active_flag": true,
+             "type": "1"
+            }
+           ],
+           "additional_data": {
+            "pagination": {
+             "start": 0,
+             "limit": 100,
+             "more_items_in_collection": false
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}/roleAssignments",
+      "description": "Lists role assignments for a user."
+     }
+    ],
+    "path": "/users/{id}/roleAssignments"
+   },
+   {
+    "summary": "List user role settings",
+    "operationId": "getUserRoleSettings",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List role settings",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetRoleSettingsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetRoleSettingsResponseData",
+             "properties": {
+              "data": {
+               "description": "The settings for the role",
+               "type": "object",
+               "title": "RoleSettings",
+               "properties": {
+                "deal_default_visibility": {
+                 "type": "number",
+                 "description": "The default visibility level of the deals for the role"
+                },
+                "lead_default_visibility": {
+                 "type": "number",
+                 "description": "The default visibility level of the leads for the role"
+                },
+                "org_default_visibility": {
+                 "type": "number",
+                 "description": "The default visibility level of the organizations for the role"
+                },
+                "person_default_visibility": {
+                 "type": "number",
+                 "description": "The default visibility level of the people for the role"
+                },
+                "product_default_visibility": {
+                 "type": "number",
+                 "description": "The default visibility level of the products for the role"
+                },
+                "deal_access_level": {
+                 "type": "number",
+                 "description": "The access level of the deals for the role (only for default role)"
+                },
+                "org_access_level": {
+                 "type": "number",
+                 "description": "The access level of the organizations for the role (only for default role)"
+                },
+                "person_access_level": {
+                 "type": "number",
+                 "description": "The access level of the people for the role (only for default role)"
+                },
+                "product_access_level": {
+                 "type": "number",
+                 "description": "The access level of the products for the role (only for default role)"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "deal_default_visibility": 1,
+            "lead_default_visibility": 1,
+            "org_default_visibility": 1,
+            "person_default_visibility": 1,
+            "product_default_visibility": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}/roleSettings",
+      "description": "Lists the settings of user's assigned role."
+     }
+    ],
+    "path": "/users/{id}/roleSettings"
+   },
+   {
+    "summary": "Find users by name",
+    "operationId": "findUsersByName",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 40,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "term",
+        "required": true,
+        "schema": {
+         "type": "string"
+        },
+        "description": "The search term to look for"
+       },
+       {
+        "in": "query",
+        "name": "search_by_email",
+        "schema": {
+         "title": "numberBooleanDefault0",
+         "type": "number",
+         "default": 0,
+         "enum": [
+          0,
+          1
+         ]
+        },
+        "description": "When enabled, the term will only be matched against email addresses of users. Default: `false`."
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of user objects",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUsersResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "title": "BaseUser",
+                "properties": {
+                 "id": {
+                  "type": "integer",
+                  "description": "The user ID"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The user name"
+                 },
+                 "default_currency": {
+                  "type": "string",
+                  "description": "The user default currency"
+                 },
+                 "locale": {
+                  "type": "string",
+                  "description": "The user locale"
+                 },
+                 "lang": {
+                  "type": "integer",
+                  "description": "The user language ID"
+                 },
+                 "email": {
+                  "type": "string",
+                  "description": "The user email"
+                 },
+                 "phone": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The user phone"
+                 },
+                 "activated": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is activated"
+                 },
+                 "last_login": {
+                  "type": "string",
+                  "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "created": {
+                  "type": "string",
+                  "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "modified": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "has_created_company": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user has created a company"
+                 },
+                 "access": {
+                  "type": "array",
+                  "items": {
+                   "type": "object",
+                   "title": "UserAccess",
+                   "properties": {
+                    "app": {
+                     "type": "string",
+                     "enum": [
+                      "global",
+                      "sales",
+                      "campaigns",
+                      "projects",
+                      "account_settings",
+                      "partnership",
+                      "nova"
+                     ],
+                     "description": "The granular app access level"
+                    },
+                    "admin": {
+                     "type": "boolean",
+                     "description": "Whether the user has admin access or not"
+                    },
+                    "permission_set_id": {
+                     "type": "string",
+                     "description": "The ID of the permission set"
+                    }
+                   }
+                  }
+                 },
+                 "active_flag": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is activated"
+                 },
+                 "timezone_name": {
+                  "type": "string",
+                  "description": "The user timezone name"
+                 },
+                 "timezone_offset": {
+                  "type": "string",
+                  "description": "The user timezone offset"
+                 },
+                 "role_id": {
+                  "type": "integer",
+                  "description": "The ID of the user role"
+                 },
+                 "icon_url": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "The user icon URL"
+                 },
+                 "is_you": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                 },
+                 "is_deleted": {
+                  "type": "boolean",
+                  "description": "Boolean that indicates whether the user is deleted from the company"
+                 }
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "name": "John Doe",
+             "default_currency": "EUR",
+             "locale": "et_EE",
+             "lang": 1,
+             "email": "john@pipedrive.com",
+             "phone": "0000-0001",
+             "activated": true,
+             "last_login": "2019-11-21 08:45:56",
+             "created": "2018-11-13 09:16:26",
+             "modified": "2019-11-21 08:45:56",
+             "has_created_company": true,
+             "access": [
+              {
+               "app": "sales",
+               "admin": true,
+               "permission_set_id": "62cc4d7f-4038-4352-abf3-a8c1c822b631"
+              },
+              {
+               "app": "global",
+               "admin": true,
+               "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+              },
+              {
+               "app": "account_settings",
+               "admin": true,
+               "permission_set_id": "982c5ce5-b8ba-4b47-b102-9da024f4b990"
+              }
+             ],
+             "active_flag": true,
+             "timezone_name": "Europe/Berlin",
+             "timezone_offset": "+03:00",
+             "role_id": 1,
+             "icon_url": "https://upload.wikimedia.org/wikipedia/en/thumb/e/e0/WPVG_icon_2016.svg/1024px-WPVG_icon_2016.svg.png",
+             "is_you": true,
+             "is_deleted": false
+            },
+            {
+             "id": 2,
+             "name": "Jane Doe",
+             "default_currency": "EUR",
+             "locale": "et_EE",
+             "lang": 1,
+             "email": "jane@pipedrive.com",
+             "phone": "0000-0002",
+             "activated": true,
+             "last_login": "2019-09-11 11:43:54",
+             "created": "2019-01-22 10:43:47",
+             "modified": "2019-11-21 09:49:50",
+             "has_created_company": false,
+             "access": [
+              {
+               "app": "sales",
+               "admin": false,
+               "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180"
+              },
+              {
+               "app": "global",
+               "admin": true,
+               "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+              }
+             ],
+             "active_flag": true,
+             "timezone_name": "Europe/Berlin",
+             "timezone_offset": "+03:00",
+             "role_id": 1,
+             "icon_url": null,
+             "is_you": false,
+             "is_deleted": false
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/find",
+      "description": "Finds users by their name."
+     }
+    ],
+    "path": "/users/find"
+   },
+   {
+    "summary": "Get current user data",
+    "operationId": "getCurrentUser",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 2,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "base"
+        ]
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The data of the logged in user",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetCurrentUserResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "allOf": [
+                {
+                 "type": "object",
+                 "title": "BaseUser",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The user ID"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The user name"
+                  },
+                  "default_currency": {
+                   "type": "string",
+                   "description": "The user default currency"
+                  },
+                  "locale": {
+                   "type": "string",
+                   "description": "The user locale"
+                  },
+                  "lang": {
+                   "type": "integer",
+                   "description": "The user language ID"
+                  },
+                  "email": {
+                   "type": "string",
+                   "description": "The user email"
+                  },
+                  "phone": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The user phone"
+                  },
+                  "activated": {
+                   "type": "boolean",
+                   "description": "Boolean that indicates whether the user is activated"
+                  },
+                  "last_login": {
+                   "type": "string",
+                   "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "created": {
+                   "type": "string",
+                   "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "modified": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                  },
+                  "has_created_company": {
+                   "type": "boolean",
+                   "description": "Boolean that indicates whether the user has created a company"
+                  },
+                  "access": {
+                   "type": "array",
+                   "items": {
+                    "type": "object",
+                    "title": "UserAccess",
+                    "properties": {
+                     "app": {
+                      "type": "string",
+                      "enum": [
+                       "global",
+                       "sales",
+                       "campaigns",
+                       "projects",
+                       "account_settings",
+                       "partnership",
+                       "nova"
+                      ],
+                      "description": "The granular app access level"
+                     },
+                     "admin": {
+                      "type": "boolean",
+                      "description": "Whether the user has admin access or not"
+                     },
+                     "permission_set_id": {
+                      "type": "string",
+                      "description": "The ID of the permission set"
+                     }
+                    }
+                   }
+                  },
+                  "active_flag": {
+                   "type": "boolean",
+                   "description": "Boolean that indicates whether the user is activated"
+                  },
+                  "timezone_name": {
+                   "type": "string",
+                   "description": "The user timezone name"
+                  },
+                  "timezone_offset": {
+                   "type": "string",
+                   "description": "The user timezone offset"
+                  },
+                  "role_id": {
+                   "type": "integer",
+                   "description": "The ID of the user role"
+                  },
+                  "icon_url": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The user icon URL"
+                  },
+                  "is_you": {
+                   "type": "boolean",
+                   "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                  },
+                  "is_deleted": {
+                   "type": "boolean",
+                   "description": "Boolean that indicates whether the user is deleted from the company"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "company_id": {
+                   "type": "integer",
+                   "description": "The user company ID"
+                  },
+                  "company_name": {
+                   "type": "string",
+                   "description": "The user company name"
+                  },
+                  "company_domain": {
+                   "type": "string",
+                   "description": "The user company domain"
+                  },
+                  "company_country": {
+                   "type": "string",
+                   "description": "The user company country"
+                  },
+                  "company_industry": {
+                   "type": "string",
+                   "description": "The user company industry"
+                  },
+                  "language": {
+                   "type": "object",
+                   "description": "The user language details",
+                   "properties": {
+                    "language_code": {
+                     "type": "string",
+                     "description": "The language code. E.g. en"
+                    },
+                    "country_code": {
+                     "type": "string",
+                     "description": "The country code. E.g. US"
+                    }
+                   }
+                  }
+                 }
+                }
+               ]
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Me",
+            "default_currency": "EUR",
+            "locale": "et_EE",
+            "lang": 1,
+            "email": "me@pipedrive.com",
+            "phone": "0000-0000",
+            "activated": true,
+            "last_login": "2019-11-21 08:45:56",
+            "created": "2018-11-13 09:16:26",
+            "modified": "2019-11-21 08:45:56",
+            "has_created_company": true,
+            "access": [
+             {
+              "app": "sales",
+              "admin": true,
+              "permission_set_id": "62cc4d7f-4038-4352-abf3-a8c1c822b631"
+             },
+             {
+              "app": "global",
+              "admin": true,
+              "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+             },
+             {
+              "app": "account_settings",
+              "admin": true,
+              "permission_set_id": "982c5ce5-b8ba-4b47-b102-9da024f4b990"
+             }
+            ],
+            "active_flag": true,
+            "timezone_name": "Europe/Berlin",
+            "timezone_offset": "+03:00",
+            "role_id": 1,
+            "icon_url": "https://upload.wikimedia.org/wikipedia/en/thumb/e/e0/WPVG_icon_2016.svg/1024px-WPVG_icon_2016.svg.png",
+            "is_you": true,
+            "is_deleted": false,
+            "company_id": 54235233,
+            "company_name": "Pipedrive",
+            "company_domain": "pipedrive-12g53f",
+            "company_country": "EE",
+            "company_industry": "IT Services",
+            "language": {
+             "language_code": "en",
+             "country_code": "US"
+            }
+           }
+          }
+         }
+        }
+       },
+       "401": {
+        "description": "Unauthorized response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "unathorizedResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            },
+            "errorCode": {
+             "type": "integer",
+             "description": "The response error code"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "unauthorized access",
+           "errorCode": 401
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/me",
+      "description": "Returns data about an authorized user within the company with bound company data: company ID, company name, and domain. Note that the `locale` property means 'Date/number format' in the Pipedrive account settings, not the chosen language."
+     }
+    ],
+    "path": "/users/me"
+   },
+   {
+    "summary": "Add a new user",
+    "operationId": "addUser",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addUserRequest",
+          "type": "object",
+          "required": [
+           "email"
+          ],
+          "properties": {
+           "email": {
+            "type": "string",
+            "description": "The email of the user"
+           },
+           "access": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "title": "UserAccess",
+             "properties": {
+              "app": {
+               "type": "string",
+               "enum": [
+                "global",
+                "sales",
+                "campaigns",
+                "projects",
+                "account_settings",
+                "partnership",
+                "nova"
+               ],
+               "description": "The granular app access level"
+              },
+              "admin": {
+               "type": "boolean",
+               "description": "Whether the user has admin access or not"
+              },
+              "permission_set_id": {
+               "type": "string",
+               "description": "The ID of the permission set"
+              }
+             },
+             "required": [
+              "app"
+             ]
+            },
+            "description": "The access given to the user. Each item in the array represents access to a specific app. Optionally may include either admin flag or permission set ID to specify which access to give within the app. If both are omitted, the default access for the corresponding app will be used. It requires structure as follows: `[{ app: 'sales', permission_set_id: '62cc4d7f-4038-4352-abf3-a8c1c822b631' }, { app: 'global', admin: true }, { app: 'account_settings' }]`\n",
+            "default": [
+             {
+              "app": "sales"
+             }
+            ]
+           },
+           "active_flag": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether the user is active or not. `false` = Not activated, `true` = Activated"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The data of the user",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetUserResponseData",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "BaseUser",
+               "properties": {
+                "id": {
+                 "type": "integer",
+                 "description": "The user ID"
+                },
+                "name": {
+                 "type": "string",
+                 "description": "The user name"
+                },
+                "default_currency": {
+                 "type": "string",
+                 "description": "The user default currency"
+                },
+                "locale": {
+                 "type": "string",
+                 "description": "The user locale"
+                },
+                "lang": {
+                 "type": "integer",
+                 "description": "The user language ID"
+                },
+                "email": {
+                 "type": "string",
+                 "description": "The user email"
+                },
+                "phone": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user phone"
+                },
+                "activated": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "last_login": {
+                 "type": "string",
+                 "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "created": {
+                 "type": "string",
+                 "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "modified": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "has_created_company": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user has created a company"
+                },
+                "access": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "title": "UserAccess",
+                  "properties": {
+                   "app": {
+                    "type": "string",
+                    "enum": [
+                     "global",
+                     "sales",
+                     "campaigns",
+                     "projects",
+                     "account_settings",
+                     "partnership",
+                     "nova"
+                    ],
+                    "description": "The granular app access level"
+                   },
+                   "admin": {
+                    "type": "boolean",
+                    "description": "Whether the user has admin access or not"
+                   },
+                   "permission_set_id": {
+                    "type": "string",
+                    "description": "The ID of the permission set"
+                   }
+                  }
+                 }
+                },
+                "active_flag": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "timezone_name": {
+                 "type": "string",
+                 "description": "The user timezone name"
+                },
+                "timezone_offset": {
+                 "type": "string",
+                 "description": "The user timezone offset"
+                },
+                "role_id": {
+                 "type": "integer",
+                 "description": "The ID of the user role"
+                },
+                "icon_url": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user icon URL"
+                },
+                "is_you": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                },
+                "is_deleted": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is deleted from the company"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 2,
+            "name": "Jane Doe",
+            "default_currency": "EUR",
+            "locale": "et_EE",
+            "lang": 1,
+            "email": "jane@pipedrive.com",
+            "phone": "0000-0002",
+            "activated": true,
+            "last_login": "2019-09-11 11:43:54",
+            "created": "2019-01-22 10:43:47",
+            "modified": "2019-11-21 09:49:50",
+            "has_created_company": false,
+            "access": [
+             {
+              "app": "sales",
+              "admin": false,
+              "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180"
+             },
+             {
+              "app": "global",
+              "admin": true,
+              "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+             }
+            ],
+            "active_flag": true,
+            "timezone_name": "Europe/Berlin",
+            "timezone_offset": "+03:00",
+            "role_id": 1,
+            "icon_url": null,
+            "is_you": false,
+            "is_deleted": false
+           }
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users",
+      "description": "Adds a new user to the company, returns the ID upon success."
+     }
+    ],
+    "path": "/users"
+   },
+   {
+    "summary": "Update user details",
+    "operationId": "updateUser",
+    "tags": [
+     "Users"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "updateUserRequest",
+          "type": "object",
+          "required": [
+           "active_flag"
+          ],
+          "properties": {
+           "active_flag": {
+            "type": "boolean",
+            "description": "Whether the user is active or not. `false` = Not activated, `true` = Activated"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The data of the user",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetUserResponseData",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "BaseUser",
+               "properties": {
+                "id": {
+                 "type": "integer",
+                 "description": "The user ID"
+                },
+                "name": {
+                 "type": "string",
+                 "description": "The user name"
+                },
+                "default_currency": {
+                 "type": "string",
+                 "description": "The user default currency"
+                },
+                "locale": {
+                 "type": "string",
+                 "description": "The user locale"
+                },
+                "lang": {
+                 "type": "integer",
+                 "description": "The user language ID"
+                },
+                "email": {
+                 "type": "string",
+                 "description": "The user email"
+                },
+                "phone": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user phone"
+                },
+                "activated": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "last_login": {
+                 "type": "string",
+                 "description": "The last login date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "created": {
+                 "type": "string",
+                 "description": "The creation date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "modified": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The last modification date and time of the user. Format: YYYY-MM-DD HH:MM:SS"
+                },
+                "has_created_company": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user has created a company"
+                },
+                "access": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "title": "UserAccess",
+                  "properties": {
+                   "app": {
+                    "type": "string",
+                    "enum": [
+                     "global",
+                     "sales",
+                     "campaigns",
+                     "projects",
+                     "account_settings",
+                     "partnership",
+                     "nova"
+                    ],
+                    "description": "The granular app access level"
+                   },
+                   "admin": {
+                    "type": "boolean",
+                    "description": "Whether the user has admin access or not"
+                   },
+                   "permission_set_id": {
+                    "type": "string",
+                    "description": "The ID of the permission set"
+                   }
+                  }
+                 }
+                },
+                "active_flag": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is activated"
+                },
+                "timezone_name": {
+                 "type": "string",
+                 "description": "The user timezone name"
+                },
+                "timezone_offset": {
+                 "type": "string",
+                 "description": "The user timezone offset"
+                },
+                "role_id": {
+                 "type": "integer",
+                 "description": "The ID of the user role"
+                },
+                "icon_url": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The user icon URL"
+                },
+                "is_you": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates if the requested user is the same which is logged in (in this case, always true)"
+                },
+                "is_deleted": {
+                 "type": "boolean",
+                 "description": "Boolean that indicates whether the user is deleted from the company"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 2,
+            "name": "Jane Doe",
+            "default_currency": "EUR",
+            "locale": "et_EE",
+            "lang": 1,
+            "email": "jane@pipedrive.com",
+            "phone": "0000-0002",
+            "activated": true,
+            "last_login": "2019-09-11 11:43:54",
+            "created": "2019-01-22 10:43:47",
+            "modified": "2019-11-21 09:49:50",
+            "has_created_company": false,
+            "access": [
+             {
+              "app": "sales",
+              "admin": false,
+              "permission_set_id": "f07d229d-088a-4144-a40f-1fe64295d180"
+             },
+             {
+              "app": "global",
+              "admin": true,
+              "permission_set_id": "233b7976-39bd-43a9-b305-ef3a2b0998e5"
+             }
+            ],
+            "active_flag": true,
+            "timezone_name": "Europe/Berlin",
+            "timezone_offset": "+03:00",
+            "role_id": 1,
+            "icon_url": null,
+            "is_you": false,
+            "is_deleted": false
+           }
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "User with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "User not found or not accessible."
+          }
+         }
+        }
+       }
+      },
+      "method": "put",
+      "tags": [
+       "Users"
+      ],
+      "path": "/users/{id}",
+      "description": "Updates the properties of a user. Currently, only `active_flag` can be updated."
+     }
+    ],
+    "path": "/users/{id}"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (Users) - View 'me' GET Requests & More - Learn - Test - Try",
+   "description": "Users are people with access to a specified Pipedrive account. You can view: ✓ One/All Users, ✓ Users by Name, ✓ Current User Data, ✓ User's Followers ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "Users",
+  "description": "Users are people with access to your Pipedrive account. A user may belong to one or many Pipedrive accounts, so deleting a user from one Pipedrive account will not remove the user from the data store if he/she is connected to multiple accounts. Users should not be confused with persons.\n"
+ }
+}

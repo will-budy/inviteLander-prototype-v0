@@ -3,10 +3,11 @@ import type { Crm, CrmRef, InviteRequest } from "../types.ts"
 
 export type PipedriveConfig = { apiToken: string; companyDomain: string }
 
-/* Pipedrive v1: Person + Lead (+ a Note holding the answers, so no custom fields need setting up first).
-   Written to the documented API; NOT yet exercised against a live account. Field mapping is a go-live check. */
+/* Person (API v2) + Lead (v1: Leads have no v2 create/update) + a Note (v1) holding the answers, so no custom fields
+   need setting up first. Checked against Pipedrive's published reference by test/pipedrive-contract.test.ts
+   (see docs/pipedrive/); NOT yet exercised against a live account. Field mapping is a go-live check. */
 export function pipedriveCrm(c: PipedriveConfig, fetchImpl: typeof fetch = fetch): Crm {
-    const base = `https://${c.companyDomain}.pipedrive.com/api/v1`
+    const base = `https://${c.companyDomain}.pipedrive.com`
     async function call<T>(method: string, path: string, body: unknown): Promise<T> {
         const res = await fetchImpl(base + path, { method, headers: { "x-api-token": c.apiToken, "Content-Type": "application/json" }, body: JSON.stringify(body) })
         if (!res.ok) throw new Error(`Pipedrive ${method} ${path} ${res.status}`)
@@ -22,8 +23,8 @@ export function pipedriveCrm(c: PipedriveConfig, fetchImpl: typeof fetch = fetch
         const phone = r.phone || str(r.answers.phone)
         return {
             name: displayName(r),
-            ...(phone ? { phone: [{ value: phone, primary: true, label: "mobile" }] } : {}),
-            ...(email ? { email: [{ value: email, primary: true, label: "work" }] } : {}),
+            ...(phone ? { phones: [{ value: phone, primary: true, label: "mobile" }] } : {}),
+            ...(email ? { emails: [{ value: email, primary: true, label: "work" }] } : {}),
         }
     }
     const kind = (r: InviteRequest) => (getQuestionSet(r.source.questionSet)?.track === "senior-living" ? "Senior Living inquiry" : "Invite request")
@@ -33,14 +34,14 @@ export function pipedriveCrm(c: PipedriveConfig, fetchImpl: typeof fetch = fetch
     }
     return {
         async createLead(r): Promise<CrmRef> {
-            const person = await call<{ id: number }>("POST", "/persons", contact(r))
-            const lead = await call<{ id: string }>("POST", "/leads", { title: `${kind(r)} · ${displayName(r)}`, person_id: person.id })
-            await call("POST", "/notes", { content: note(r), lead_id: lead.id })
+            const person = await call<{ id: number }>("POST", "/api/v2/persons", contact(r))
+            const lead = await call<{ id: string }>("POST", "/api/v1/leads", { title: `${kind(r)} · ${displayName(r)}`, person_id: person.id })
+            await call("POST", "/api/v1/notes", { content: note(r), lead_id: lead.id })
             return { id: lead.id, personId: String(person.id), url: `https://${c.companyDomain}.pipedrive.com/leads/inbox/${lead.id}` }
         },
         async updateLead(ref, r) {
-            if (ref.personId) await call("PUT", `/persons/${ref.personId}`, contact(r))
-            await call("POST", "/notes", { content: note(r), lead_id: ref.id })
+            if (ref.personId) await call("PATCH", `/api/v2/persons/${ref.personId}`, contact(r))
+            await call("POST", "/api/v1/notes", { content: note(r), lead_id: ref.id })
         },
     }
 }

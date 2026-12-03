@@ -1,0 +1,312 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/Oauth",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "Oauth",
+  "title": "OAuth 2.0",
+  "description": "Using OAuth 2.0 is necessary for developing apps that are available in the Pipedrive Marketplace. Authorization via OAuth 2.0 is a well-known and stable way to get fine-grained access to an API. To retrieve OAuth2 tokens you should send requests to the `https://oauth.pipedrive.com` domain. After registering the app, you must add the necessary server-side logic to your app to establish the OAuth flow. Please read more about authorization step on the [Pipedrive Developers page](https://pipedrive.readme.io/docs/marketplace-oauth-authorization).\n",
+  "paths": [
+   {
+    "summary": "Requesting authorization",
+    "operationId": "authorize",
+    "tags": [
+     "Oauth"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 0,
+      "servers": [
+       {
+        "url": "https://oauth.pipedrive.com"
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "client_id",
+        "required": true,
+        "schema": {
+         "type": "string"
+        },
+        "description": "The client ID provided to you by the Pipedrive Marketplace when you register your app"
+       },
+       {
+        "in": "query",
+        "name": "redirect_uri",
+        "required": true,
+        "schema": {
+         "type": "string"
+        },
+        "description": "The callback URL you provided when you registered your app. Authorization code will be sent to that URL (if it matches with the value you entered in the registration form) if a user approves the app install. Or, if a customer declines, the corresponding error will also be sent to this URL."
+       },
+       {
+        "in": "query",
+        "name": "state",
+        "schema": {
+         "type": "string"
+        },
+        "description": "You may pass any random string as the state parameter and the same string will be returned to your app after a user authorizes access. It may be used to store the user's session ID from your app or distinguish different responses. Using state may increase security; see RFC-6749.\n"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Authorize user in the app.",
+        "content": {
+         "text/html": {
+          "example": "As a result of the request, the customer will see a page with the confirmation dialog, which will present your app details (title, company name, icon) and explain the permission scopes that you have set for the app. Customers should confirm their wish to install the app by clicking \"Allow and install\" or deny authorization by clicking \"Cancel\".\n"
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Oauth"
+      ],
+      "path": "/oauth/authorize",
+      "description": "Authorize a user by redirecting them to the Pipedrive OAuth authorization page and request their permissions to act on their behalf. This step is necessary to implement only when you allow app installation outside of the Marketplace."
+     }
+    ],
+    "path": "/oauth/authorize"
+   },
+   {
+    "summary": "Getting the tokens",
+    "operationId": "get-tokens",
+    "tags": [
+     "Oauth"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 0,
+      "servers": [
+       {
+        "url": "https://oauth.pipedrive.com"
+       }
+      ],
+      "security": [
+       {
+        "basic_authentication": []
+       }
+      ],
+      "parameters": [
+       {
+        "in": "header",
+        "name": "Authorization",
+        "required": true,
+        "schema": {
+         "type": "string"
+        },
+        "description": "Base 64 encoded string containing the `client_id` and `client_secret` values. The header value should be `Basic <base64(client_id:client_secret)>`."
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/x-www-form-urlencoded": {
+         "schema": {
+          "title": "getTokensRequest",
+          "type": "object",
+          "properties": {
+           "grant_type": {
+            "type": "string",
+            "enum": [
+             "authorization_code",
+             "refresh_token"
+            ],
+            "default": "authorization_code",
+            "description": "Since you are trying to exchange an authorization code for a pair of tokens, you must use the value \"authorization_code\""
+           },
+           "code": {
+            "type": "string",
+            "description": "The authorization code that you received after the user confirmed app installation"
+           },
+           "redirect_uri": {
+            "type": "string",
+            "description": "The callback URL you provided when you registered your app"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Returns user Oauth2 tokens.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTokensResponse",
+           "type": "object",
+           "properties": {
+            "access_token": {
+             "type": "string",
+             "description": "You need to use an `access_token` for accessing the user's data via API. You will need to [refresh the access token](https://pipedrive.readme.io/docs/marketplace-oauth-authorization#step-7-refreshing-the-tokens) if the `access_token` becomes invalid."
+            },
+            "token_type": {
+             "type": "string",
+             "description": "The format of the token. Always \"Bearer\"."
+            },
+            "refresh_token": {
+             "type": "string",
+             "description": "A refresh token is needed when you refresh the access token. refresh_token will expire if it isn't used in 60 days. Each time refresh_token is used, its expiry date is reset back to 60 days."
+            },
+            "scope": {
+             "type": "string",
+             "description": "List of scopes to which users have agreed to grant access within this `access_token`"
+            },
+            "expires_in": {
+             "type": "integer",
+             "description": "The maximum time in seconds until the `access_token` expires"
+            },
+            "api_domain": {
+             "type": "string",
+             "description": "The base URL path, including the company_domain, where the requests can be sent to"
+            }
+           }
+          },
+          "example": {
+           "access_token": "v1u:AQIBAHj+LzTNK1yuuuaLqifzhWb9crUNKTpk4FlQ9rjnXqp/6AErhI98syaV25RmpLJLIgOkAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMbGNxa4UccVoXAmLNAgEQgDsiQ7cNdoRBJeFr1i3KW84RYyM1Qtwq1oSBJOl/NFQdVjDI2iQH0LBhS28DbL2KDvoVIihea9Ryt/9rIQ==:RIDnTOIXo8QirT3DMYw0Y0s8xBbxz59f5IMq7T7WhSz313e2MXRHB6g+8OTNCSqVO7QsUhluoAmOfBP1FNkPycy9txn7t2Uoz9y/JDVf4Givv4MMiK/Xq3I7hO4N6FeD+2GqDJDBn24OW6b0SRIr4FEROhGo3BpcPRGehv46NLn1n5LrqXrQwO9qrGD4gIZe40oO2IQgGL9QAPDfqvZ+JhUtcpAipRLp7cCDRfYU8+sdOFJ+hLffqC8isFcV6iPsNrmj",
+           "token_type": "Bearer",
+           "expires_in": 3599,
+           "refresh_token": "1:1:2a5496a8bdd0f829dcb09dc8ba82b188f0ea4481",
+           "scope": "base",
+           "api_domain": "https://user-company.pipedrive.com"
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Oauth"
+      ],
+      "path": "/oauth/token",
+      "description": "After the customer has confirmed the app installation, you will need to exchange the `authorization_code` to a pair of access and refresh tokens. Using an access token, you can access the user's data through the API."
+     }
+    ],
+    "path": "/oauth/token"
+   },
+   {
+    "summary": "Refreshing the tokens",
+    "operationId": "refresh-tokens",
+    "tags": [
+     "Oauth"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 0,
+      "servers": [
+       {
+        "url": "https://oauth.pipedrive.com"
+       }
+      ],
+      "security": [
+       {
+        "basic_authentication": []
+       }
+      ],
+      "parameters": [
+       {
+        "in": "header",
+        "name": "Authorization",
+        "required": true,
+        "schema": {
+         "type": "string"
+        },
+        "description": "Base 64 encoded string containing the `client_id` and `client_secret` values. The header value should be `Basic <base64(client_id:client_secret)>`."
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/x-www-form-urlencoded": {
+         "schema": {
+          "title": "getTokensRequest",
+          "type": "object",
+          "properties": {
+           "grant_type": {
+            "type": "string",
+            "enum": [
+             "authorization_code",
+             "refresh_token"
+            ],
+            "default": "refresh_token",
+            "description": "Since you are to refresh your access_token, you must use the value \"refresh_token\""
+           },
+           "refresh_token": {
+            "type": "string",
+            "description": "The refresh token that you received after you exchanged the authorization code"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Returns user Oauth2 tokens.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTokensResponse",
+           "type": "object",
+           "properties": {
+            "access_token": {
+             "type": "string",
+             "description": "You need to use an `access_token` for accessing the user's data via API. You will need to [refresh the access token](https://pipedrive.readme.io/docs/marketplace-oauth-authorization#step-7-refreshing-the-tokens) if the `access_token` becomes invalid."
+            },
+            "token_type": {
+             "type": "string",
+             "description": "The format of the token. Always \"Bearer\"."
+            },
+            "refresh_token": {
+             "type": "string",
+             "description": "A refresh token is needed when you refresh the access token. refresh_token will expire if it isn't used in 60 days. Each time refresh_token is used, its expiry date is reset back to 60 days."
+            },
+            "scope": {
+             "type": "string",
+             "description": "List of scopes to which users have agreed to grant access within this `access_token`"
+            },
+            "expires_in": {
+             "type": "integer",
+             "description": "The maximum time in seconds until the `access_token` expires"
+            },
+            "api_domain": {
+             "type": "string",
+             "description": "The base URL path, including the company_domain, where the requests can be sent to"
+            }
+           }
+          },
+          "example": {
+           "access_token": "v1u:AQIBAHj+LzTNK1yuuuaLqifzhWb9crUNKTpk4FlQ9rjnXqp/6AErhI98syaV25RmpLJLIgOkAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMbGNxa4UccVoXAmLNAgEQgDsiQ7cNdoRBJeFr1i3KW84RYyM1Qtwq1oSBJOl/NFQdVjDI2iQH0LBhS28DbL2KDvoVIihea9Ryt/9rIQ==:RIDnTOIXo8QirT3DMYw0Y0s8xBbxz59f5IMq7T7WhSz313e2MXRHB6g+8OTNCSqVO7QsUhluoAmOfBP1FNkPycy9txn7t2Uoz9y/JDVf4Givv4MMiK/Xq3I7hO4N6FeD+2GqDJDBn24OW6b0SRIr4FEROhGo3BpcPRGehv46NLn1n5LrqXrQwO9qrGD4gIZe40oO2IQgGL9QAPDfqvZ+JhUtcpAipRLp7cCDRfYU8+sdOFJ+hLffqC8isFcV6iPsNrmj",
+           "token_type": "Bearer",
+           "expires_in": 3599,
+           "refresh_token": "1:1:2a5496a8bdd0f829dcb09dc8ba82b188f0ea4481",
+           "scope": "base",
+           "api_domain": "https://user-company.pipedrive.com"
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Oauth"
+      ],
+      "path": "/oauth/token/",
+      "description": "The `access_token` has a lifetime. After a period of time, which was returned to you in `expires_in` JSON property, the `access_token` will be invalid, and you can no longer use it to get data from our API. To refresh the `access_token`, you must use the `refresh_token`."
+     }
+    ],
+    "path": "/oauth/token/"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (Oauth) - Learn - Test - Try Now",
+   "description": "Authorization via OAuth 2.0 is a stable way to get fine-grained access to an API. To retrieve OAuth2 tokens, send requests to the Pipedrive Oauth domain. See more now."
+  }
+ },
+ "tag": {
+  "name": "Oauth",
+  "description": "Using OAuth 2.0 is necessary for developing apps that are available in the Pipedrive Marketplace. Authorization via OAuth 2.0 is a well-known and stable way to get fine-grained access to an API. To retrieve OAuth2 tokens you should send requests to the `https://oauth.pipedrive.com` domain. After registering the app, you must add the necessary server-side logic to your app to establish the OAuth flow. Please read more about authorization step on the [Pipedrive Developers page](https://pipedrive.readme.io/docs/marketplace-oauth-authorization).\n"
+ }
+}

@@ -1,0 +1,5290 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/Products",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "Products",
+  "title": "Products",
+  "description": "Products are the goods or services you are dealing with. Each product can have N different price points - firstly, each product can have a price in N different currencies, and secondly, each product can have N variations of itself, each having N prices in different currencies. Note that only one price per variation per currency is supported. Products can be instantiated to deals. In the context of instatiation, a custom price, quantity, duration and discount can be applied.\n",
+  "paths": [
+   {
+    "summary": "Get all products",
+    "operationId": "getProducts",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "owner_id",
+        "schema": {
+         "type": "integer"
+        },
+        "description": "If supplied, only products owned by the given user will be returned"
+       },
+       {
+        "in": "query",
+        "name": "ids",
+        "description": "Optional comma separated array of up to 100 entity ids to fetch. If filter_id is provided, this is ignored. If any of the requested entities do not exist or are not visible, they are not included in the response.",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "maxItems": 100,
+         "items": {
+          "type": "integer"
+         }
+        },
+        "style": "form",
+        "explode": false
+       },
+       {
+        "in": "query",
+        "name": "custom_fields",
+        "description": "Optional comma separated string array of custom fields keys to include. If you are only interested in a particular set of custom fields, please use this parameter for faster results and smaller response.<br/>A maximum of 15 keys is allowed.",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "maxItems": 15,
+         "items": {
+          "type": "string"
+         }
+        },
+        "style": "form",
+        "explode": false
+       },
+       {
+        "in": "query",
+        "name": "filter_id",
+        "schema": {
+         "type": "integer"
+        },
+        "description": "The ID of the filter to use"
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "sort_by",
+        "description": "The field to sort by. Supported fields: `id`, `name`, `add_time`, `update_time`.",
+        "schema": {
+         "type": "string",
+         "default": "id",
+         "enum": [
+          "id",
+          "name",
+          "add_time",
+          "update_time"
+         ]
+        }
+       },
+       {
+        "in": "query",
+        "name": "sort_direction",
+        "description": "The sorting direction. Supported values: `asc`, `desc`.",
+        "schema": {
+         "type": "string",
+         "default": "asc",
+         "enum": [
+          "asc",
+          "desc"
+         ]
+        }
+       },
+       {
+        "in": "query",
+        "name": "updated_since",
+        "schema": {
+         "type": "string"
+        },
+        "description": "If set, only products with an `update_time` later than or equal to this time are returned. In RFC3339 format, e.g. 2025-01-01T10:20:00Z."
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List of products",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductsResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "array",
+             "description": "Array containing data for all products",
+             "items": {
+              "allOf": [
+               {
+                "title": "BaseProduct",
+                "allOf": [
+                 {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "integer",
+                    "description": "The ID of the product"
+                   },
+                   "name": {
+                    "type": "string",
+                    "description": "The name of the product"
+                   },
+                   "code": {
+                    "type": "string",
+                    "description": "The product code"
+                   },
+                   "unit": {
+                    "type": "string",
+                    "description": "The unit in which this product is sold"
+                   },
+                   "tax": {
+                    "type": "number",
+                    "description": "The tax percentage",
+                    "default": 0
+                   },
+                   "is_deleted": {
+                    "type": "boolean",
+                    "description": "Whether this product will be marked as deleted or not",
+                    "default": false
+                   },
+                   "is_linkable": {
+                    "type": "boolean",
+                    "description": "Whether this product can be added to a deal or not",
+                    "default": true
+                   },
+                   "visible_to": {
+                    "allOf": [
+                     {
+                      "type": "number",
+                      "enum": [
+                       1,
+                       3,
+                       5,
+                       7
+                      ]
+                     }
+                    ],
+                    "description": "Visibility of the product"
+                   },
+                   "owner_id": {
+                    "type": "integer",
+                    "description": "The ID of the Pipedrive user who owns the product"
+                   },
+                   "add_time": {
+                    "type": "string",
+                    "description": "The date and time when the product was added"
+                   },
+                   "update_time": {
+                    "type": "string",
+                    "description": "The date and time when the product was last updated"
+                   },
+                   "description": {
+                    "type": "string",
+                    "description": "The description of the product"
+                   },
+                   "category": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The category of the product"
+                   },
+                   "custom_fields": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "billing_frequency": {
+                    "default": "one-time",
+                    "type": "string",
+                    "enum": [
+                     "one-time",
+                     "annually",
+                     "semi-annually",
+                     "quarterly",
+                     "monthly",
+                     "weekly"
+                    ],
+                    "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "properties": {
+                   "billing_frequency_cycles": {
+                    "default": null,
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+                   }
+                  }
+                 }
+                ]
+               },
+               {
+                "type": "object",
+                "title": "PricesArray",
+                "properties": {
+                 "prices": {
+                  "type": "array",
+                  "description": "The prices of the product in different currencies",
+                  "items": {
+                   "type": "object",
+                   "title": "ProductPrice",
+                   "properties": {
+                    "price": {
+                     "type": "number",
+                     "description": "The price of the product"
+                    },
+                    "cost": {
+                     "type": "number",
+                     "description": "The cost of the product"
+                    },
+                    "product_id": {
+                     "type": "integer",
+                     "nullable": true,
+                     "description": "The ID of the product"
+                    },
+                    "currency": {
+                     "type": "string",
+                     "nullable": true,
+                     "description": "The currency of the price"
+                    },
+                    "direct_cost": {
+                     "type": "number",
+                     "nullable": true,
+                     "description": "The direct cost of the product"
+                    },
+                    "notes": {
+                     "type": "string",
+                     "description": "The notes about the price"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "description": "Pagination related data",
+             "properties": {
+              "next_cursor": {
+               "type": "string",
+               "nullable": true,
+               "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "name": "Mechanical Pencil",
+             "code": "MPENCIL",
+             "description": "Product description",
+             "unit": "",
+             "tax": 0,
+             "category": "Retail",
+             "is_linkable": true,
+             "is_deleted": false,
+             "visible_to": 3,
+             "owner_id": 1234,
+             "add_time": "2019-12-19T11:36:49Z",
+             "update_time": "2019-12-19T11:36:49Z",
+             "billing_frequency": "monthly",
+             "billing_frequency_cycles": 4,
+             "prices": [
+              {
+               "product_id": 1,
+               "price": 5,
+               "currency": "EUR",
+               "cost": 2,
+               "direct_cost": 1,
+               "notes": "this is a note"
+              }
+             ],
+             "custom_fields": {
+              "type": "object",
+              "description": "A map of custom fields with hash-based keys",
+              "additionalProperties": {
+               "oneOf": [
+                {
+                 "type": "string"
+                },
+                {
+                 "type": "number"
+                },
+                {
+                 "type": "object",
+                 "additionalProperties": true
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products",
+      "description": "Returns data about all products."
+     }
+    ],
+    "path": "/products"
+   },
+   {
+    "summary": "Get one product",
+    "operationId": "getProduct",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 1,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Get product information by id",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "BaseProduct",
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the product"
+                  },
+                  "code": {
+                   "type": "string",
+                   "description": "The product code"
+                  },
+                  "unit": {
+                   "type": "string",
+                   "description": "The unit in which this product is sold"
+                  },
+                  "tax": {
+                   "type": "number",
+                   "description": "The tax percentage",
+                   "default": 0
+                  },
+                  "is_deleted": {
+                   "type": "boolean",
+                   "description": "Whether this product will be marked as deleted or not",
+                   "default": false
+                  },
+                  "is_linkable": {
+                   "type": "boolean",
+                   "description": "Whether this product can be added to a deal or not",
+                   "default": true
+                  },
+                  "visible_to": {
+                   "allOf": [
+                    {
+                     "type": "number",
+                     "enum": [
+                      1,
+                      3,
+                      5,
+                      7
+                     ]
+                    }
+                   ],
+                   "description": "Visibility of the product"
+                  },
+                  "owner_id": {
+                   "type": "integer",
+                   "description": "The ID of the Pipedrive user who owns the product"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was added"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was last updated"
+                  },
+                  "description": {
+                   "type": "string",
+                   "description": "The description of the product"
+                  },
+                  "category": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The category of the product"
+                  },
+                  "custom_fields": {
+                   "type": "object",
+                   "additionalProperties": true,
+                   "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency": {
+                   "default": "one-time",
+                   "type": "string",
+                   "enum": [
+                    "one-time",
+                    "annually",
+                    "semi-annually",
+                    "quarterly",
+                    "monthly",
+                    "weekly"
+                   ],
+                   "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency_cycles": {
+                   "default": null,
+                   "type": "integer",
+                   "nullable": true,
+                   "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "type": "object",
+               "title": "PricesArray",
+               "properties": {
+                "prices": {
+                 "type": "array",
+                 "description": "The prices of the product in different currencies",
+                 "items": {
+                  "type": "object",
+                  "title": "ProductPrice",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product"
+                   },
+                   "product_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the product"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "The direct cost of the product"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Mechanical Pencil",
+            "code": "MPENCIL",
+            "description": "Product description",
+            "unit": "",
+            "tax": 0,
+            "category": "Retail",
+            "is_linkable": true,
+            "is_deleted": false,
+            "visible_to": 3,
+            "owner_id": 1234,
+            "add_time": "2019-12-19T11:36:49Z",
+            "update_time": "2019-12-19T11:36:49Z",
+            "billing_frequency": "monthly",
+            "billing_frequency_cycles": 4,
+            "prices": [
+             {
+              "product_id": 1,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 1,
+              "notes": "this is a note"
+             }
+            ],
+            "custom_fields": {
+             "type": "object",
+             "description": "A map of custom fields with hash-based keys",
+             "additionalProperties": {
+              "oneOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "number"
+               },
+               {
+                "type": "object",
+                "additionalProperties": true
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}",
+      "description": "Returns data about a specific product."
+     }
+    ],
+    "path": "/products/{id}"
+   },
+   {
+    "summary": "Get deals where a product is attached to",
+    "operationId": "getProductDeals",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "deals:read",
+         "deals:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "status",
+        "schema": {
+         "type": "string",
+         "default": "all_not_deleted",
+         "enum": [
+          "open",
+          "won",
+          "lost",
+          "deleted",
+          "all_not_deleted"
+         ]
+        },
+        "description": "Only fetch deals with a specific status. If omitted, all not deleted deals are returned. If set to deleted, deals that have been deleted up to 30 days ago will be included."
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The data of deals that have a product attached",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetAssociatedDealsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "title": "Deal",
+                "allOf": [
+                 {
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "integer",
+                    "description": "The ID of the deal"
+                   },
+                   "creator_user_id": {
+                    "type": "object",
+                    "description": "The creator of the deal",
+                    "properties": {
+                     "id": {
+                      "type": "integer",
+                      "description": "The ID of the deal creator"
+                     },
+                     "name": {
+                      "type": "string",
+                      "description": "The name of the deal creator"
+                     },
+                     "email": {
+                      "type": "string",
+                      "description": "The email of the deal creator"
+                     },
+                     "has_pic": {
+                      "type": "integer",
+                      "description": "If the creator has a picture or not"
+                     },
+                     "pic_hash": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The creator picture hash"
+                     },
+                     "active_flag": {
+                      "type": "boolean",
+                      "description": "Whether the creator is active or not"
+                     },
+                     "value": {
+                      "type": "integer",
+                      "description": "The ID of the deal creator"
+                     }
+                    }
+                   },
+                   "user_id": {
+                    "title": "dealUserDataWithId",
+                    "allOf": [
+                     {
+                      "description": "The user who is associated with the deal",
+                      "type": "object",
+                      "properties": {
+                       "id": {
+                        "type": "integer",
+                        "description": "The ID of the user"
+                       },
+                       "name": {
+                        "type": "string",
+                        "description": "The name of the user"
+                       },
+                       "email": {
+                        "type": "string",
+                        "description": "The email of the user"
+                       },
+                       "has_pic": {
+                        "type": "boolean",
+                        "description": "If the user has a picture or not"
+                       },
+                       "pic_hash": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The user picture hash"
+                       },
+                       "active_flag": {
+                        "type": "boolean",
+                        "description": "Whether the user is active or not"
+                       }
+                      }
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "value": {
+                        "type": "integer",
+                        "description": "The ID of the user"
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "person_id": {
+                    "title": "dealPersonDataWithId",
+                    "type": "object",
+                    "nullable": true,
+                    "allOf": [
+                     {
+                      "type": "object",
+                      "description": "The person who is associated with the deal",
+                      "properties": {
+                       "active_flag": {
+                        "type": "boolean",
+                        "description": "Whether the associated person is active or not"
+                       },
+                       "name": {
+                        "type": "string",
+                        "description": "The name of the person associated with the deal"
+                       },
+                       "email": {
+                        "type": "array",
+                        "description": "The emails of the person associated with the deal",
+                        "items": {
+                         "type": "object",
+                         "properties": {
+                          "label": {
+                           "type": "string",
+                           "description": "The type of the email"
+                          },
+                          "value": {
+                           "type": "string",
+                           "description": "The email of the associated person"
+                          },
+                          "primary": {
+                           "type": "boolean",
+                           "description": "If this is the primary email or not"
+                          }
+                         }
+                        }
+                       },
+                       "phone": {
+                        "type": "array",
+                        "description": "The phone numbers of the person associated with the deal",
+                        "items": {
+                         "type": "object",
+                         "properties": {
+                          "label": {
+                           "type": "string",
+                           "description": "The type of the phone number"
+                          },
+                          "value": {
+                           "type": "string",
+                           "description": "The phone number of the person associated with the deal"
+                          },
+                          "primary": {
+                           "type": "boolean",
+                           "description": "If this is the primary phone number or not"
+                          }
+                         }
+                        }
+                       },
+                       "owner_id": {
+                        "type": "integer",
+                        "description": "The ID of the owner of the person that is associated with the deal"
+                       }
+                      }
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "value": {
+                        "type": "integer",
+                        "description": "The ID of the person associated with the deal"
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "org_id": {
+                    "title": "DealOrganizationDataWithId",
+                    "type": "object",
+                    "nullable": true,
+                    "allOf": [
+                     {
+                      "type": "object",
+                      "description": "The organization which is associated with the deal",
+                      "properties": {
+                       "name": {
+                        "type": "string",
+                        "description": "The name of the organization associated with the deal"
+                       },
+                       "people_count": {
+                        "type": "integer",
+                        "description": "The number of people connected with the organization that is associated with the deal"
+                       },
+                       "owner_id": {
+                        "type": "integer",
+                        "description": "The ID of the owner of the organization that is associated with the deal"
+                       },
+                       "address": {
+                        "type": "string",
+                        "description": "The address of the organization that is associated with the deal"
+                       },
+                       "active_flag": {
+                        "type": "boolean",
+                        "description": "Whether the associated organization is active or not"
+                       },
+                       "cc_email": {
+                        "type": "string",
+                        "description": "The BCC email of the organization associated with the deal"
+                       }
+                      }
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "value": {
+                        "type": "integer",
+                        "description": "The ID of the organization associated with the deal"
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 },
+                 {
+                  "title": "baseDeal",
+                  "type": "object",
+                  "properties": {
+                   "stage_id": {
+                    "type": "integer",
+                    "description": "The ID of the deal stage"
+                   },
+                   "title": {
+                    "type": "string",
+                    "description": "The title of the deal"
+                   },
+                   "value": {
+                    "type": "number",
+                    "description": "The value of the deal"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "description": "The currency associated with the deal"
+                   },
+                   "add_time": {
+                    "type": "string",
+                    "description": "The creation date and time of the deal"
+                   },
+                   "update_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The last updated date and time of the deal"
+                   },
+                   "stage_change_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The last updated date and time of the deal stage"
+                   },
+                   "active": {
+                    "type": "boolean",
+                    "description": "Whether the deal is active or not"
+                   },
+                   "deleted": {
+                    "type": "boolean",
+                    "description": "Whether the deal is deleted or not"
+                   },
+                   "is_archived": {
+                    "type": "boolean",
+                    "description": "Whether the deal is archived or not"
+                   },
+                   "status": {
+                    "type": "string",
+                    "description": "The status of the deal"
+                   },
+                   "probability": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "The success probability percentage of the deal"
+                   },
+                   "next_activity_date": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date of the next activity associated with the deal"
+                   },
+                   "next_activity_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The time of the next activity associated with the deal"
+                   },
+                   "next_activity_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the next activity associated with the deal"
+                   },
+                   "last_activity_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the last activity associated with the deal"
+                   },
+                   "last_activity_date": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date of the last activity associated with the deal"
+                   },
+                   "lost_reason": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The reason for losing the deal"
+                   },
+                   "visible_to": {
+                    "type": "string",
+                    "description": "The visibility of the deal"
+                   },
+                   "close_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of closing the deal"
+                   },
+                   "pipeline_id": {
+                    "type": "integer",
+                    "description": "The ID of the pipeline associated with the deal"
+                   },
+                   "won_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of changing the deal status as won"
+                   },
+                   "first_won_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of the first time changing the deal status as won"
+                   },
+                   "lost_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of changing the deal status as lost"
+                   },
+                   "products_count": {
+                    "type": "integer",
+                    "description": "The number of products associated with the deal"
+                   },
+                   "files_count": {
+                    "type": "integer",
+                    "description": "The number of files associated with the deal"
+                   },
+                   "notes_count": {
+                    "type": "integer",
+                    "description": "The number of notes associated with the deal"
+                   },
+                   "followers_count": {
+                    "type": "integer",
+                    "description": "The number of followers associated with the deal"
+                   },
+                   "email_messages_count": {
+                    "type": "integer",
+                    "description": "The number of emails associated with the deal"
+                   },
+                   "activities_count": {
+                    "type": "integer",
+                    "description": "The number of activities associated with the deal"
+                   },
+                   "done_activities_count": {
+                    "type": "integer",
+                    "description": "The number of completed activities associated with the deal"
+                   },
+                   "undone_activities_count": {
+                    "type": "integer",
+                    "description": "The number of incomplete activities associated with the deal"
+                   },
+                   "participants_count": {
+                    "type": "integer",
+                    "description": "The number of participants associated with the deal"
+                   },
+                   "expected_close_date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "The expected close date of the deal"
+                   },
+                   "last_incoming_mail_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of the last incoming email associated with the deal"
+                   },
+                   "last_outgoing_mail_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of the last outgoing email associated with the deal"
+                   },
+                   "label": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The label or multiple labels assigned to the deal"
+                   },
+                   "stage_order_nr": {
+                    "type": "integer",
+                    "description": "The order number of the deal stage associated with the deal"
+                   },
+                   "person_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The name of the person associated with the deal"
+                   },
+                   "org_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The name of the organization associated with the deal"
+                   },
+                   "next_activity_subject": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The subject of the next activity associated with the deal"
+                   },
+                   "next_activity_type": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The type of the next activity associated with the deal"
+                   },
+                   "next_activity_duration": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The duration of the next activity associated with the deal"
+                   },
+                   "next_activity_note": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The note of the next activity associated with the deal"
+                   },
+                   "formatted_value": {
+                    "type": "string",
+                    "description": "The deal value formatted with selected currency. E.g. US$500"
+                   },
+                   "weighted_value": {
+                    "type": "number",
+                    "description": "Probability times deal value. Probability can either be deal probability or if not set, then stage probability."
+                   },
+                   "formatted_weighted_value": {
+                    "type": "string",
+                    "description": "The weighted_value formatted with selected currency. E.g. US$500"
+                   },
+                   "weighted_value_currency": {
+                    "type": "string",
+                    "description": "The currency associated with the deal"
+                   },
+                   "rotten_time": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The date and time of changing the deal status as rotten"
+                   },
+                   "owner_name": {
+                    "type": "string",
+                    "description": "The name of the deal owner"
+                   },
+                   "cc_email": {
+                    "type": "string",
+                    "description": "The BCC email of the deal"
+                   },
+                   "org_hidden": {
+                    "type": "boolean",
+                    "description": "If the organization that is associated with the deal is hidden or not"
+                   },
+                   "person_hidden": {
+                    "type": "boolean",
+                    "description": "If the person that is associated with the deal is hidden or not"
+                   },
+                   "origin": {
+                    "type": "string",
+                    "description": "The way this Deal was created. `origin` field is set by Pipedrive when Deal is created and cannot be changed."
+                   },
+                   "origin_id": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The optional ID to further distinguish the origin of the deal - e.g. Which API integration created this Deal."
+                   },
+                   "channel": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of your Marketing channel this Deal was created from. Recognized Marketing channels can be configured in your <a href=\"https://app.pipedrive.com/settings/fields\" target=\"_blank\" rel=\"noopener noreferrer\">Company settings</a>."
+                   },
+                   "channel_id": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The optional ID to further distinguish the Marketing channel."
+                   },
+                   "arr": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Annual Recurring Revenue of the deal\n\nNull if there are no products attached to the deal\n"
+                   },
+                   "mrr": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Monthly Recurring Revenue of the deal\n\nNull if there are no products attached to the deal\n"
+                   },
+                   "acv": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Annual Contract Value of the deal\n\nNull if there are no products attached to the deal\n"
+                   },
+                   "arr_currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Currency for Annual Recurring Revenue of the deal\n\nIf the `arr` is null, this will also be null\n"
+                   },
+                   "mrr_currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Currency for Monthly Recurring Revenue of the deal\n\nIf the `mrr` is null, this will also be null\n"
+                   },
+                   "acv_currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Only available in Growth and above plans\n\nThe Currency for Annual Contract Value of the deal\n\nIf the `acv` is null, this will also be null\n"
+                   }
+                  }
+                 }
+                ]
+               },
+               "description": "The array of deals"
+              },
+              "additional_data": {
+               "description": "The additional data of the list",
+               "type": "object",
+               "properties": {
+                "start": {
+                 "type": "integer",
+                 "description": "Pagination start"
+                },
+                "limit": {
+                 "type": "integer",
+                 "description": "Items shown per page"
+                },
+                "more_items_in_collection": {
+                 "type": "boolean",
+                 "description": "If there are more list items in the collection than displayed or not"
+                }
+               }
+              },
+              "related_objects": {
+               "type": "object",
+               "properties": {
+                "organization": {
+                 "type": "object",
+                 "title": "RelatedOrganizationDataWithActiveFlag",
+                 "properties": {
+                  "ORGANIZATION_ID": {
+                   "type": "object",
+                   "title": "OrganizationDataWithIdAndActiveFlag",
+                   "description": "The ID of the organization associated with the item",
+                   "allOf": [
+                    {
+                     "type": "object",
+                     "title": "OrganizationDataWithIdAndActiveFlagAllOf",
+                     "properties": {
+                      "active_flag": {
+                       "type": "boolean",
+                       "description": "Whether the associated organization is active or not"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "title": "OrganizationDataWithId",
+                     "description": "The ID of the organization associated with the item",
+                     "allOf": [
+                      {
+                       "type": "object",
+                       "properties": {
+                        "id": {
+                         "type": "integer",
+                         "description": "The ID of the organization associated with the item"
+                        }
+                       }
+                      },
+                      {
+                       "type": "object",
+                       "properties": {
+                        "name": {
+                         "type": "string",
+                         "description": "The name of the organization associated with the item"
+                        },
+                        "people_count": {
+                         "type": "integer",
+                         "description": "The number of people connected with the organization that is associated with the item"
+                        },
+                        "owner_id": {
+                         "type": "integer",
+                         "description": "The ID of the owner of the organization that is associated with the item"
+                        },
+                        "address": {
+                         "type": "string",
+                         "nullable": true,
+                         "description": "The address of the organization"
+                        },
+                        "cc_email": {
+                         "type": "string",
+                         "nullable": true,
+                         "description": "The BCC email of the organization associated with the item"
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 }
+                },
+                "person": {
+                 "type": "object",
+                 "properties": {
+                  "PERSON_ID": {
+                   "type": "object",
+                   "description": "The ID of the person associated with the item",
+                   "title": "PersonDataWithActiveFlag",
+                   "allOf": [
+                    {
+                     "type": "object",
+                     "properties": {
+                      "active_flag": {
+                       "type": "boolean",
+                       "description": "Whether the associated person is active or not"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "properties": {
+                      "id": {
+                       "type": "integer",
+                       "description": "The ID of the person associated with the item"
+                      },
+                      "name": {
+                       "type": "string",
+                       "description": "The name of the person associated with the item"
+                      },
+                      "email": {
+                       "type": "array",
+                       "description": "The emails of the person associated with the item",
+                       "items": {
+                        "type": "object",
+                        "properties": {
+                         "label": {
+                          "type": "string",
+                          "description": "The type of the email"
+                         },
+                         "value": {
+                          "type": "string",
+                          "description": "The email of the associated person"
+                         },
+                         "primary": {
+                          "type": "boolean",
+                          "description": "Whether this is the primary email or not"
+                         }
+                        }
+                       }
+                      },
+                      "phone": {
+                       "type": "array",
+                       "description": "The phone numbers of the person associated with the item",
+                       "items": {
+                        "type": "object",
+                        "title": "PhoneData",
+                        "properties": {
+                         "label": {
+                          "type": "string",
+                          "description": "The type of the phone number"
+                         },
+                         "value": {
+                          "type": "string",
+                          "description": "The phone number of the person associated with the item"
+                         },
+                         "primary": {
+                          "type": "boolean",
+                          "description": "Whether this is the primary phone number or not"
+                         }
+                        }
+                       }
+                      },
+                      "owner_id": {
+                       "type": "integer",
+                       "description": "The ID of the owner of the person that is associated with the item"
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                },
+                "user": {
+                 "type": "object",
+                 "properties": {
+                  "USER_ID": {
+                   "type": "object",
+                   "title": "userDataWithId",
+                   "allOf": [
+                    {
+                     "properties": {
+                      "id": {
+                       "type": "integer",
+                       "description": "The ID of the user"
+                      },
+                      "name": {
+                       "type": "string",
+                       "description": "The name of the user"
+                      },
+                      "email": {
+                       "type": "string",
+                       "description": "The email of the user"
+                      },
+                      "has_pic": {
+                       "type": "integer",
+                       "description": "Whether the user has picture or not. 0 = No picture, 1 = Has picture."
+                      },
+                      "pic_hash": {
+                       "type": "string",
+                       "nullable": true,
+                       "description": "The user picture hash"
+                      },
+                      "active_flag": {
+                       "type": "boolean",
+                       "description": "Whether the user is active or not"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "description": "The ID of the user"
+                    }
+                   ]
+                  }
+                 }
+                },
+                "stage": {
+                 "type": "object",
+                 "title": "BaseStage",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the stage"
+                  },
+                  "order_nr": {
+                   "type": "integer",
+                   "description": "Defines the order of the stage"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the stage"
+                  },
+                  "active_flag": {
+                   "type": "boolean",
+                   "description": "Whether the stage is active or deleted"
+                  },
+                  "deal_probability": {
+                   "type": "integer",
+                   "description": "The success probability percentage of the deal. Used/shown when the deal weighted values are used."
+                  },
+                  "pipeline_id": {
+                   "type": "integer",
+                   "description": "The ID of the pipeline to add the stage to"
+                  },
+                  "rotten_flag": {
+                   "type": "boolean",
+                   "description": "Whether deals in this stage can become rotten"
+                  },
+                  "rotten_days": {
+                   "type": "integer",
+                   "nullable": true,
+                   "description": "The number of days the deals not updated in this stage would become rotten. Applies only if the `rotten_flag` is set."
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The stage creation time. Format: YYYY-MM-DD HH:MM:SS."
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The stage update time. Format: YYYY-MM-DD HH:MM:SS."
+                  }
+                 }
+                },
+                "pipeline": {
+                 "type": "object",
+                 "title": "BasePipeline",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the pipeline"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the pipeline"
+                  },
+                  "url_title": {
+                   "type": "string",
+                   "description": "The pipeline title displayed in the URL"
+                  },
+                  "order_nr": {
+                   "type": "integer",
+                   "description": "Defines the order of pipelines. First order (`order_nr=0`) is the default pipeline."
+                  },
+                  "active": {
+                   "type": "boolean",
+                   "description": "Whether this pipeline will be made inactive (hidden) or active"
+                  },
+                  "deal_probability": {
+                   "type": "boolean",
+                   "description": "Whether deal probability is disabled or enabled for this pipeline"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The pipeline creation time. Format: YYYY-MM-DD HH:MM:SS."
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The pipeline update time. Format: YYYY-MM-DD HH:MM:SS."
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "creator_user_id": {
+              "id": 8877,
+              "name": "Creator",
+              "email": "john.doe@pipedrive.com",
+              "has_pic": 0,
+              "pic_hash": null,
+              "active_flag": true,
+              "value": 8877
+             },
+             "user_id": {
+              "id": 8877,
+              "name": "Creator",
+              "email": "john.doe@pipedrive.com",
+              "has_pic": false,
+              "pic_hash": null,
+              "active_flag": true,
+              "value": 8877
+             },
+             "person_id": {
+              "active_flag": true,
+              "name": "Person",
+              "email": [
+               {
+                "label": "work",
+                "value": "person@pipedrive.com",
+                "primary": true
+               }
+              ],
+              "phone": [
+               {
+                "label": "work",
+                "value": "37244499911",
+                "primary": true
+               }
+              ],
+              "value": 1101
+             },
+             "org_id": {
+              "name": "Organization",
+              "people_count": 2,
+              "owner_id": 8877,
+              "address": "Mustamäe tee 3a, 10615 Tallinn",
+              "active_flag": true,
+              "cc_email": "org@pipedrivemail.com",
+              "value": 5
+             },
+             "stage_id": 2,
+             "title": "Deal One",
+             "value": 5000,
+             "currency": "EUR",
+             "add_time": "2019-05-29 04:21:51",
+             "update_time": "2019-11-28 16:19:50",
+             "stage_change_time": "2019-11-28 15:41:22",
+             "active": true,
+             "deleted": false,
+             "status": "open",
+             "probability": null,
+             "next_activity_date": "2019-11-29",
+             "next_activity_time": "11:30:00",
+             "next_activity_id": 128,
+             "last_activity_id": null,
+             "last_activity_date": null,
+             "lost_reason": null,
+             "visible_to": "1",
+             "close_time": null,
+             "pipeline_id": 1,
+             "won_time": "2019-11-27 11:40:36",
+             "first_won_time": "2019-11-27 11:40:36",
+             "lost_time": "2019-11-27 11:40:36",
+             "products_count": 0,
+             "files_count": 0,
+             "notes_count": 2,
+             "followers_count": 0,
+             "email_messages_count": 4,
+             "activities_count": 1,
+             "done_activities_count": 0,
+             "undone_activities_count": 1,
+             "participants_count": 1,
+             "expected_close_date": "2019-06-29",
+             "last_incoming_mail_time": "2019-05-29 18:21:42",
+             "last_outgoing_mail_time": "2019-05-30 03:45:35",
+             "label": "11",
+             "stage_order_nr": 2,
+             "person_name": "Person",
+             "org_name": "Organization",
+             "next_activity_subject": "Call",
+             "next_activity_type": "call",
+             "next_activity_duration": "00:30:00",
+             "next_activity_note": "Note content",
+             "formatted_value": "€5,000",
+             "weighted_value": 5000,
+             "formatted_weighted_value": "€5,000",
+             "weighted_value_currency": "EUR",
+             "rotten_time": null,
+             "owner_name": "Creator",
+             "cc_email": "company+deal1@pipedrivemail.com",
+             "org_hidden": false,
+             "person_hidden": false
+            }
+           ],
+           "additional_data": {
+            "pagination": {
+             "start": 0,
+             "limit": 100,
+             "more_items_in_collection": true
+            }
+           },
+           "related_objects": {
+            "user": {
+             "8877": {
+              "id": 8877,
+              "name": "Creator",
+              "email": "john.doe@pipedrive.com",
+              "has_pic": false,
+              "pic_hash": null,
+              "active_flag": true
+             }
+            },
+            "organization": {
+             "5": {
+              "id": 5,
+              "name": "Organization",
+              "people_count": 2,
+              "owner_id": 8877,
+              "address": "Mustamäe tee 3a, 10615 Tallinn",
+              "active_flag": true,
+              "cc_email": "org@pipedrivemail.com"
+             }
+            },
+            "person": {
+             "1101": {
+              "active_flag": true,
+              "id": 1101,
+              "name": "Person",
+              "email": [
+               {
+                "label": "work",
+                "value": "person@pipedrive.com",
+                "primary": true
+               }
+              ],
+              "phone": [
+               {
+                "label": "work",
+                "value": "3421787767",
+                "primary": true
+               }
+              ],
+              "owner_id": 8877
+             }
+            },
+            "stage": {
+             "2": {
+              "id": 2,
+              "company_id": 123,
+              "order_nr": 1,
+              "name": "Stage Name",
+              "active_flag": true,
+              "deal_probability": 100,
+              "pipeline_id": 1,
+              "rotten_flag": false,
+              "rotten_days": null,
+              "add_time": "2015-12-08 13:54:06",
+              "update_time": "2015-12-08 13:54:06",
+              "pipeline_name": "Pipeline",
+              "pipeline_deal_probability": true
+             }
+            },
+            "pipeline": {
+             "1": {
+              "id": 1,
+              "name": "Pipeline",
+              "url_title": "Pipeline",
+              "order_nr": 0,
+              "active": true,
+              "deal_probability": true,
+              "add_time": "2015-12-08 10:00:24",
+              "update_time": "2015-12-08 10:00:24"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/deals",
+      "description": "Returns data about deals that have a product attached to it."
+     }
+    ],
+    "path": "/products/{id}/deals"
+   },
+   {
+    "summary": "List files attached to a product",
+    "operationId": "getProductFiles",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page. Please note that a maximum value of 100 is allowed.",
+        "schema": {
+         "type": "integer",
+         "maximum": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "sort",
+        "schema": {
+         "type": "string"
+        },
+        "description": "Supported fields: `id`, `update_time`"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Success",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetAssociatedProductFilesResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "nullable": true,
+               "items": {
+                "type": "object",
+                "description": "The file data",
+                "properties": {
+                 "id": {
+                  "type": "integer",
+                  "description": "The ID of the file"
+                 },
+                 "product_id": {
+                  "type": "integer",
+                  "description": "The ID of the product associated with the file"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "description": "The UTC date time when the file was uploaded. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "update_time": {
+                  "type": "string",
+                  "description": "The UTC date time when the file was last updated. Format: YYYY-MM-DD HH:MM:SS"
+                 },
+                 "file_name": {
+                  "type": "string",
+                  "description": "The original name of the file"
+                 },
+                 "file_size": {
+                  "type": "integer",
+                  "description": "The size of the file in bytes"
+                 },
+                 "active_flag": {
+                  "type": "boolean",
+                  "description": "Whether the user is active or not."
+                 },
+                 "inline_flag": {
+                  "type": "boolean",
+                  "description": "Whether the file was uploaded as inline or not"
+                 },
+                 "remote_location": {
+                  "type": "string",
+                  "description": "The location type to send the file to. Only googledrive is supported at the moment."
+                 },
+                 "remote_id": {
+                  "type": "string",
+                  "description": "The ID of the remote item"
+                 },
+                 "s3_bucket": {
+                  "type": "string",
+                  "description": "The location of the cloud storage"
+                 },
+                 "product_name": {
+                  "type": "string",
+                  "description": "The name of the product associated with the file"
+                 },
+                 "url": {
+                  "type": "string",
+                  "description": "The URL to download the file"
+                 },
+                 "name": {
+                  "type": "string",
+                  "description": "The visible name of the file"
+                 },
+                 "description": {
+                  "type": "string",
+                  "description": "The description of the file"
+                 }
+                }
+               },
+               "description": "The array of files"
+              },
+              "additional_data": {
+               "description": "The additional data of the list",
+               "type": "object",
+               "properties": {
+                "start": {
+                 "type": "integer",
+                 "description": "Pagination start"
+                },
+                "limit": {
+                 "type": "integer",
+                 "description": "Items shown per page"
+                },
+                "more_items_in_collection": {
+                 "type": "boolean",
+                 "description": "If there are more list items in the collection than displayed or not"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "product_id": 1,
+             "add_time": "2020-09-16 11:19:36",
+             "update_time": "2020-09-16 11:19:36",
+             "file_name": "95781006_794143070992462_4330873630616453120_n_60817458877506f9eb74d03e5ef9ba061915b797998.jpg",
+             "file_type": "img",
+             "file_size": 95116,
+             "active_flag": true,
+             "inline_flag": false,
+             "remote_location": "s3",
+             "remote_id": "95781006_794143070992462_4330873630616453120_n.jpg",
+             "s3_bucket": "files",
+             "product_name": "contract.pdf",
+             "url": "https://app.pipedrive.com/api/v1/files/304/download",
+             "name": "95781006_794143070992462_4330873630616453120_n.jpg",
+             "description": "contract for client"
+            }
+           ],
+           "additional_data": {
+            "pagination": {
+             "start": 0,
+             "limit": 100,
+             "more_items_in_collection": true
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/files",
+      "description": "Lists files associated with a product."
+     }
+    ],
+    "path": "/products/{id}/files"
+   },
+   {
+    "summary": "List followers of a product",
+    "operationId": "getProductFollowers",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "start",
+        "description": "Pagination start",
+        "schema": {
+         "type": "integer",
+         "default": 0
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "Items shown per page",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Lists the followers of a product",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductFollowersResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "description": "The list of followers",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user"
+                 },
+                 "id": {
+                  "type": "integer",
+                  "description": "The ID of the user follower"
+                 },
+                 "product_id": {
+                  "type": "integer",
+                  "description": "The ID of the product"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "description": "The date and time when the follower was added to the person"
+                 }
+                }
+               }
+              },
+              "additional_data": {
+               "description": "The additional data of the list",
+               "type": "object",
+               "properties": {
+                "start": {
+                 "type": "integer",
+                 "description": "Pagination start"
+                },
+                "limit": {
+                 "type": "integer",
+                 "description": "Items shown per page"
+                },
+                "more_items_in_collection": {
+                 "type": "boolean",
+                 "description": "If there are more list items in the collection than displayed or not"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "user_id": 123,
+             "id": 456,
+             "product_id": 789,
+             "add_time": "2021-08-03 12:07:05"
+            }
+           ],
+           "additional_data": {
+            "pagination": {
+             "start": 0,
+             "limit": 100,
+             "more_items_in_collection": false
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers",
+      "description": "Lists the followers of a product."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 500,
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List entity followers",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "GetFollowersResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "description": "Followers array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user following the entity"
+                 },
+                 "add_time": {
+                  "type": "string",
+                  "description": "The add time of the following"
+                 }
+                }
+               }
+              },
+              "additional_data": {
+               "type": "object",
+               "description": "The additional data of the list",
+               "properties": {
+                "next_cursor": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "user_id": 1,
+             "add_time": "2021-01-01T00:00:00Z"
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers",
+      "description": "Lists users who are following the product."
+     }
+    ],
+    "path": "/products/{id}/followers"
+   },
+   {
+    "summary": "List followers changelog of a product",
+    "operationId": "getProductFollowersChangelog",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 500,
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List entity followers",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "GetFollowerChangelogsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "description": "Follower changelogs array",
+               "items": {
+                "type": "object",
+                "title": "FollowerChangelogItem",
+                "properties": {
+                 "action": {
+                  "type": "string",
+                  "description": "The type of change"
+                 },
+                 "actor_user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user who did the change"
+                 },
+                 "follower_user_id": {
+                  "type": "integer",
+                  "description": "The ID of the user who was following the entity"
+                 },
+                 "time": {
+                  "type": "string",
+                  "description": "The time at which the change happened"
+                 }
+                }
+               }
+              },
+              "additional_data": {
+               "type": "object",
+               "description": "The additional data of the list",
+               "properties": {
+                "next_cursor": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "action": "added",
+             "actor_user_id": 1,
+             "follower_user_id": 1,
+             "time": "2024-01-01T00:00:00Z"
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers/changelog",
+      "description": "Lists changelogs about users have followed the product."
+     }
+    ],
+    "path": "/products/{id}/followers/changelog"
+   },
+   {
+    "summary": "Get image of a product",
+    "operationId": "getProductImage",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Retrieves the image of a product. The public URL has a limited lifetime of 7 days.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductImageResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "description": "The product image data and the respective public URL",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the product image"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product associated"
+              },
+              "company_id": {
+               "type": "string",
+               "description": "The ID of the company"
+              },
+              "public_url": {
+               "type": "string",
+               "description": "The public URL of the product image"
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The date of image upload."
+              },
+              "mime_type": {
+               "type": "string",
+               "description": "The MIME type of the product image"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the product image file"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "product_id": 1,
+            "company_id": "1",
+            "public_url": "http://my-server.com/images/b0369d1d-6b6a-4293-88b9-e2924782d47e.png",
+            "add_time": "2025-03-10",
+            "mime_type": "image/png",
+            "name": "product-image.png"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/images",
+      "description": "Retrieves the image of a product. The public URL has a limited lifetime of 7 days."
+     }
+    ],
+    "path": "/products/{id}/images"
+   },
+   {
+    "summary": "List permitted users",
+    "operationId": "getProductUsers",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Lists users permitted to access a product",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "userIds",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "integer"
+               },
+               "description": "The list of user IDs"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            10100010,
+            22302444,
+            33511023
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/permittedUsers",
+      "description": "Lists users permitted to access a product."
+     }
+    ],
+    "path": "/products/{id}/permittedUsers"
+   },
+   {
+    "summary": "Get all product variations",
+    "operationId": "getProductVariations",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 500 is allowed.",
+        "schema": {
+         "type": "integer",
+         "example": 100
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "List of product variations",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductVariationsResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "array",
+             "description": "Array containing data for all products",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "integer",
+                "description": "The ID of the product variation"
+               },
+               "name": {
+                "type": "string",
+                "description": "The name of the product variation"
+               },
+               "product_id": {
+                "type": "integer",
+                "description": "The ID of the product"
+               },
+               "prices": {
+                "type": "array",
+                "items": {
+                 "title": "ProductVariationPrice",
+                 "allOf": [
+                  {
+                   "type": "object",
+                   "properties": {
+                    "product_variation_id": {
+                     "type": "integer",
+                     "description": "The ID of the product variation"
+                    }
+                   }
+                  },
+                  {
+                   "title": "BaseProductVariationPrice",
+                   "type": "object",
+                   "properties": {
+                    "price": {
+                     "type": "number",
+                     "description": "The price of the product variation"
+                    },
+                    "cost": {
+                     "type": "number",
+                     "description": "The cost of the product variation"
+                    },
+                    "currency": {
+                     "type": "string",
+                     "description": "The currency of the price"
+                    },
+                    "direct_cost": {
+                     "type": "number",
+                     "description": "The direct cost of the product variation"
+                    },
+                    "notes": {
+                     "type": "string",
+                     "description": "The notes about the price"
+                    }
+                   }
+                  }
+                 ]
+                },
+                "description": "Array of prices of the product variation"
+               }
+              }
+             }
+            },
+            "additional_data": {
+             "type": "object",
+             "description": "Pagination related data",
+             "properties": {
+              "next_cursor": {
+               "type": "string",
+               "nullable": true,
+               "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 2,
+             "name": "Upgraded Mechanical Pencil",
+             "product_id": 1,
+             "prices": [
+              {
+               "product_variation_id": 2,
+               "price": 5,
+               "currency": "EUR",
+               "cost": 2,
+               "direct_cost": 3,
+               "notes": "This is the price for the upgraded mechanical pencil"
+              }
+             ]
+            }
+           ],
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/variations",
+      "description": "Returns data about all product variations."
+     }
+    ],
+    "path": "/products/{id}/variations"
+   },
+   {
+    "summary": "Search products",
+    "operationId": "searchProducts",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:read",
+         "products:full",
+         "search:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "term",
+        "required": true,
+        "schema": {
+         "type": "string",
+         "maxLength": 100
+        },
+        "description": "The search term to look for. Minimum 2 characters (or 1 if using `exact_match`). Please note that the search term has to be URL encoded."
+       },
+       {
+        "in": "query",
+        "name": "fields",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "type": "string",
+          "enum": [
+           "code",
+           "custom_fields",
+           "name"
+          ]
+         }
+        },
+        "style": "form",
+        "explode": false,
+        "description": "A comma-separated string array. The fields to perform the search from. Defaults to all of them. Only the following custom field types are searchable: `address`, `varchar`, `text`, `varchar_auto`, `double`, `monetary` and `phone`. Read more about searching by custom fields <a href=\"https://support.pipedrive.com/en/article/search-finding-what-you-need#searching-by-custom-fields\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>."
+       },
+       {
+        "in": "query",
+        "name": "exact_match",
+        "schema": {
+         "type": "boolean"
+        },
+        "description": "When enabled, only full exact matches against the given term are returned. It is <b>not</b> case sensitive."
+       },
+       {
+        "in": "query",
+        "name": "include_fields",
+        "schema": {
+         "type": "array",
+         "uniqueItems": true,
+         "items": {
+          "type": "string",
+          "enum": [
+           "product.price"
+          ]
+         }
+        },
+        "style": "form",
+        "explode": false,
+        "description": "Supports including optional fields in the results which are not provided by default"
+       },
+       {
+        "in": "query",
+        "name": "limit",
+        "description": "For pagination, the limit of entries to be returned. If not provided, 100 items will be returned. Please note that a maximum value of 100 is allowed.",
+        "schema": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 100,
+         "example": 100
+        }
+       },
+       {
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+         "type": "string"
+        },
+        "description": "For pagination, the marker (an opaque string value) representing the first item on the next page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Success",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductSearchResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "properties": {
+                "items": {
+                 "type": "array",
+                 "description": "The array of found items",
+                 "items": {
+                  "type": "object",
+                  "properties": {
+                   "result_score": {
+                    "type": "number",
+                    "description": "Search result relevancy"
+                   },
+                   "item": {
+                    "type": "object",
+                    "properties": {
+                     "id": {
+                      "type": "integer",
+                      "description": "The ID of the product"
+                     },
+                     "type": {
+                      "type": "string",
+                      "description": "The type of the item"
+                     },
+                     "name": {
+                      "type": "string",
+                      "description": "The name of the product"
+                     },
+                     "code": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The code of the product"
+                     },
+                     "visible_to": {
+                      "type": "integer",
+                      "description": "The visibility of the product"
+                     },
+                     "owner": {
+                      "type": "object",
+                      "properties": {
+                       "id": {
+                        "type": "integer",
+                        "description": "The ID of the owner of the product"
+                       }
+                      }
+                     },
+                     "custom_fields": {
+                      "type": "array",
+                      "items": {
+                       "type": "string"
+                      },
+                      "description": "The custom fields"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "additional_data": {
+               "type": "object",
+               "description": "Pagination related data",
+               "properties": {
+                "next_cursor": {
+                 "type": "string",
+                 "nullable": true,
+                 "description": "The first item on the next page. The value of the `next_cursor` field will be `null` if you have reached the end of the dataset and there’s no more pages to be returned."
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "items": [
+             {
+              "result_score": 0.8766,
+              "item": {
+               "id": 1,
+               "type": "product",
+               "name": "Some product",
+               "code": "123",
+               "visible_to": 3,
+               "owner": {
+                "id": 1
+               },
+               "custom_fields": []
+              }
+             }
+            ]
+           },
+           "additional_data": {
+            "next_cursor": "eyJmaWVsZCI6ImlkIiwiZmllbGRWYWx1ZSI6Nywic29ydERpcmVjdGlvbiI6ImFzYyIsImlkIjo3fQ"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/search",
+      "description": "Searches all products by name, code and/or custom fields. This endpoint is a wrapper of <a href=\"https://developers.pipedrive.com/docs/api/v1/ItemSearch#searchItem\">/v1/itemSearch</a> with a narrower OAuth scope."
+     }
+    ],
+    "path": "/products/search"
+   },
+   {
+    "summary": "Add a product",
+    "operationId": "addProduct",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addProductRequest",
+          "allOf": [
+           {
+            "required": [
+             "name"
+            ],
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string",
+              "description": "The name of the product. Cannot be an empty string"
+             }
+            }
+           },
+           {
+            "title": "productRequest",
+            "type": "object",
+            "properties": {
+             "code": {
+              "type": "string",
+              "description": "The product code"
+             },
+             "description": {
+              "type": "string",
+              "description": "The product description"
+             },
+             "unit": {
+              "type": "string",
+              "description": "The unit in which this product is sold"
+             },
+             "tax": {
+              "type": "number",
+              "description": "The tax percentage",
+              "default": 0
+             },
+             "category": {
+              "type": "number",
+              "description": "The category of the product"
+             },
+             "owner_id": {
+              "type": "integer",
+              "description": "The ID of the user who will be marked as the owner of this product. When omitted, the authorized user ID will be used"
+             },
+             "is_linkable": {
+              "type": "boolean",
+              "description": "Whether this product can be added to a deal or not",
+              "default": true
+             },
+             "visible_to": {
+              "type": "number",
+              "allOf": [
+               {
+                "type": "number",
+                "enum": [
+                 1,
+                 3,
+                 5,
+                 7
+                ]
+               }
+              ],
+              "description": "The visibility of the product. If omitted, the visibility will be set to the default visibility setting of this item type for the authorized user. Read more about visibility groups <a href=\"https://support.pipedrive.com/en/article/visibility-groups\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.<h4>Light / Growth and Professional plans</h4><table><tr><th style=\"width: 40px\">Value</th><th>Description</th></tr><tr><td>`1`</td><td>Owner &amp; followers</td><tr><td>`3`</td><td>Entire company</td></tr></table><h4>Premium / Ultimate plan</h4><table><tr><th style=\"width: 40px\">Value</th><th>Description</th></tr><tr><td>`1`</td><td>Owner only</td><tr><td>`3`</td><td>Owner's visibility group</td></tr><tr><td>`5`</td><td>Owner's visibility group and sub-groups</td></tr><tr><td>`7`</td><td>Entire company</td></tr></table>"
+             },
+             "prices": {
+              "type": "array",
+              "description": "The prices of the product in different currencies. Note that there can only be one price per product per currency. When `prices` is omitted altogether, a default price of 0 and the user's default currency will be assigned.",
+              "items": {
+               "type": "object",
+               "title": "ProductPriceRequest",
+               "required": [
+                "price",
+                "currency"
+               ],
+               "properties": {
+                "price": {
+                 "type": "number",
+                 "description": "The price of the product"
+                },
+                "cost": {
+                 "type": "number",
+                 "description": "The cost of the product"
+                },
+                "currency": {
+                 "type": "string",
+                 "description": "The currency of the price"
+                },
+                "direct_cost": {
+                 "type": "number",
+                 "description": "The direct cost of the product"
+                },
+                "notes": {
+                 "type": "string",
+                 "description": "The notes about the price"
+                }
+               }
+              }
+             },
+             "custom_fields": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+             }
+            }
+           },
+           {
+            "type": "object",
+            "properties": {
+             "billing_frequency": {
+              "default": "one-time",
+              "type": "string",
+              "enum": [
+               "one-time",
+               "annually",
+               "semi-annually",
+               "quarterly",
+               "monthly",
+               "weekly"
+              ],
+              "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+             }
+            }
+           },
+           {
+            "type": "object",
+            "properties": {
+             "billing_frequency_cycles": {
+              "default": null,
+              "type": "integer",
+              "nullable": true,
+              "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Add product data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "BaseProduct",
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the product"
+                  },
+                  "code": {
+                   "type": "string",
+                   "description": "The product code"
+                  },
+                  "unit": {
+                   "type": "string",
+                   "description": "The unit in which this product is sold"
+                  },
+                  "tax": {
+                   "type": "number",
+                   "description": "The tax percentage",
+                   "default": 0
+                  },
+                  "is_deleted": {
+                   "type": "boolean",
+                   "description": "Whether this product will be marked as deleted or not",
+                   "default": false
+                  },
+                  "is_linkable": {
+                   "type": "boolean",
+                   "description": "Whether this product can be added to a deal or not",
+                   "default": true
+                  },
+                  "visible_to": {
+                   "allOf": [
+                    {
+                     "type": "number",
+                     "enum": [
+                      1,
+                      3,
+                      5,
+                      7
+                     ]
+                    }
+                   ],
+                   "description": "Visibility of the product"
+                  },
+                  "owner_id": {
+                   "type": "integer",
+                   "description": "The ID of the Pipedrive user who owns the product"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was added"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was last updated"
+                  },
+                  "description": {
+                   "type": "string",
+                   "description": "The description of the product"
+                  },
+                  "category": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The category of the product"
+                  },
+                  "custom_fields": {
+                   "type": "object",
+                   "additionalProperties": true,
+                   "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency": {
+                   "default": "one-time",
+                   "type": "string",
+                   "enum": [
+                    "one-time",
+                    "annually",
+                    "semi-annually",
+                    "quarterly",
+                    "monthly",
+                    "weekly"
+                   ],
+                   "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency_cycles": {
+                   "default": null,
+                   "type": "integer",
+                   "nullable": true,
+                   "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "type": "object",
+               "title": "PricesArray",
+               "properties": {
+                "prices": {
+                 "type": "array",
+                 "description": "The prices of the product in different currencies",
+                 "items": {
+                  "type": "object",
+                  "title": "ProductPrice",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product"
+                   },
+                   "product_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the product"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "The direct cost of the product"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Mechanical Pencil",
+            "code": "MPENCIL",
+            "description": "Product description",
+            "unit": "",
+            "tax": 0,
+            "category": "Retail",
+            "is_linkable": true,
+            "is_deleted": false,
+            "visible_to": 3,
+            "owner_id": 1234,
+            "add_time": "2019-12-19T11:36:49Z",
+            "update_time": "2019-12-19T11:36:49Z",
+            "billing_frequency": "monthly",
+            "billing_frequency_cycles": 4,
+            "prices": [
+             {
+              "product_id": 1,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 1,
+              "notes": "this is a note"
+             }
+            ],
+            "custom_fields": {
+             "type": "object",
+             "description": "A map of custom fields with hash-based keys",
+             "additionalProperties": {
+              "oneOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "number"
+               },
+               {
+                "type": "object",
+                "additionalProperties": true
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products",
+      "description": "Adds a new product to the Products inventory. For more information, see the tutorial for <a href=\"https://pipedrive.readme.io/docs/adding-a-product\" target=\"_blank\" rel=\"noopener noreferrer\">adding a product</a>."
+     }
+    ],
+    "path": "/products"
+   },
+   {
+    "summary": "Duplicate a product",
+    "operationId": "duplicateProduct",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "201": {
+        "description": "Duplicate product data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "BaseProduct",
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the product"
+                  },
+                  "code": {
+                   "type": "string",
+                   "description": "The product code"
+                  },
+                  "unit": {
+                   "type": "string",
+                   "description": "The unit in which this product is sold"
+                  },
+                  "tax": {
+                   "type": "number",
+                   "description": "The tax percentage",
+                   "default": 0
+                  },
+                  "is_deleted": {
+                   "type": "boolean",
+                   "description": "Whether this product will be marked as deleted or not",
+                   "default": false
+                  },
+                  "is_linkable": {
+                   "type": "boolean",
+                   "description": "Whether this product can be added to a deal or not",
+                   "default": true
+                  },
+                  "visible_to": {
+                   "allOf": [
+                    {
+                     "type": "number",
+                     "enum": [
+                      1,
+                      3,
+                      5,
+                      7
+                     ]
+                    }
+                   ],
+                   "description": "Visibility of the product"
+                  },
+                  "owner_id": {
+                   "type": "integer",
+                   "description": "The ID of the Pipedrive user who owns the product"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was added"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was last updated"
+                  },
+                  "description": {
+                   "type": "string",
+                   "description": "The description of the product"
+                  },
+                  "category": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The category of the product"
+                  },
+                  "custom_fields": {
+                   "type": "object",
+                   "additionalProperties": true,
+                   "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency": {
+                   "default": "one-time",
+                   "type": "string",
+                   "enum": [
+                    "one-time",
+                    "annually",
+                    "semi-annually",
+                    "quarterly",
+                    "monthly",
+                    "weekly"
+                   ],
+                   "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency_cycles": {
+                   "default": null,
+                   "type": "integer",
+                   "nullable": true,
+                   "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "type": "object",
+               "title": "PricesArray",
+               "properties": {
+                "prices": {
+                 "type": "array",
+                 "description": "The prices of the product in different currencies",
+                 "items": {
+                  "type": "object",
+                  "title": "ProductPrice",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product"
+                   },
+                   "product_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the product"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "The direct cost of the product"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Mechanical Pencil",
+            "code": "MPENCIL",
+            "description": "Product description",
+            "unit": "",
+            "tax": 0,
+            "category": "Retail",
+            "is_linkable": true,
+            "is_deleted": false,
+            "visible_to": 3,
+            "owner_id": 1234,
+            "add_time": "2019-12-19T11:36:49Z",
+            "update_time": "2019-12-19T11:36:49Z",
+            "billing_frequency": "monthly",
+            "billing_frequency_cycles": 4,
+            "prices": [
+             {
+              "product_id": 1,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 1,
+              "notes": "this is a note"
+             }
+            ],
+            "custom_fields": {
+             "type": "object",
+             "description": "A map of custom fields with hash-based keys",
+             "additionalProperties": {
+              "oneOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "number"
+               },
+               {
+                "type": "object",
+                "additionalProperties": true
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/duplicate",
+      "description": "Creates a duplicate of an existing product including all variations, prices, and custom fields."
+     }
+    ],
+    "path": "/products/{id}/duplicate"
+   },
+   {
+    "summary": "Add a follower to a product",
+    "operationId": "addProductFollower",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addProductFollowerRequest",
+          "type": "object",
+          "required": [
+           "user_id"
+          ],
+          "properties": {
+           "user_id": {
+            "type": "integer",
+            "description": "The ID of the user"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Adds a follower to a product",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "AddNewFollowerResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "user_id": {
+               "type": "integer",
+               "description": "The ID of the user that was added as follower"
+              },
+              "id": {
+               "type": "integer",
+               "description": "The ID of the follower"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product"
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The follower creation time. Format: YYYY-MM-DD HH:MM:SS"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "user_id": 10100010,
+            "id": 1,
+            "product_id": 2,
+            "add_time": "2019-12-24 12:02:04"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers",
+      "description": "Adds a follower to a product."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "required": [
+           "user_id"
+          ],
+          "type": "object",
+          "properties": {
+           "user_id": {
+            "type": "integer",
+            "description": "The ID of the user to add as a follower"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Add a follower",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "object",
+           "title": "AddFollowerResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "properties": {
+                "user_id": {
+                 "type": "integer",
+                 "description": "The ID of the user following the entity"
+                },
+                "add_time": {
+                 "type": "string",
+                 "description": "The add time of the following"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "user_id": 1,
+            "add_time": "2021-01-01T00:00:00Z"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers",
+      "description": "Adds a user as a follower to the product."
+     }
+    ],
+    "path": "/products/{id}/followers"
+   },
+   {
+    "summary": "Upload an image for a product",
+    "operationId": "uploadProductImage",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "multipart/form-data": {
+         "schema": {
+          "title": "AddProductImageRequestBody",
+          "type": "object",
+          "required": [
+           "data"
+          ],
+          "properties": {
+           "data": {
+            "type": "string",
+            "format": "binary",
+            "description": "One image supplied in the multipart/form-data encoding"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Image added to product.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "AddProductImageResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the product image"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product associated"
+              },
+              "company_id": {
+               "type": "string",
+               "description": "The ID of the company"
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The date of image upload."
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "product_id": 1,
+            "company_id": "1",
+            "add_time": "2025-03-10"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/images",
+      "description": "Uploads an image for a product."
+     }
+    ],
+    "path": "/products/{id}/images"
+   },
+   {
+    "summary": "Add a product variation",
+    "operationId": "addProductVariation",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addProductVariationRequest",
+          "required": [
+           "name"
+          ],
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the product variation. The maximum length is 255 characters."
+           },
+           "prices": {
+            "type": "array",
+            "items": {
+             "title": "ProductVariationPriceRequest",
+             "allOf": [
+              {
+               "type": "object",
+               "required": [
+                "price",
+                "currency"
+               ]
+              },
+              {
+               "title": "BaseProductVariationPrice",
+               "type": "object",
+               "properties": {
+                "price": {
+                 "type": "number",
+                 "description": "The price of the product variation"
+                },
+                "cost": {
+                 "type": "number",
+                 "description": "The cost of the product variation"
+                },
+                "currency": {
+                 "type": "string",
+                 "description": "The currency of the price"
+                },
+                "direct_cost": {
+                 "type": "number",
+                 "description": "The direct cost of the product variation"
+                },
+                "notes": {
+                 "type": "string",
+                 "description": "The notes about the price"
+                }
+               }
+              }
+             ]
+            },
+            "description": "Array of prices of the product variation. When prices is omitted altogether, a default price of 0, a default cost of 0, a default direct_cost of 0 and the user's default currency will be assigned."
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "201": {
+        "description": "Add a product variation",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductVariationResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the product variation"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the product variation"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product"
+              },
+              "prices": {
+               "type": "array",
+               "items": {
+                "title": "ProductVariationPrice",
+                "allOf": [
+                 {
+                  "type": "object",
+                  "properties": {
+                   "product_variation_id": {
+                    "type": "integer",
+                    "description": "The ID of the product variation"
+                   }
+                  }
+                 },
+                 {
+                  "title": "BaseProductVariationPrice",
+                  "type": "object",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product variation"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product variation"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "description": "The direct cost of the product variation"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                ]
+               },
+               "description": "Array of prices of the product variation"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 2,
+            "name": "Upgraded Mechanical Pencil",
+            "product_id": 1,
+            "prices": [
+             {
+              "product_variation_id": 2,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 3,
+              "notes": "This is the price for the upgraded mechanical pencil"
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/variations",
+      "description": "Adds a new product variation."
+     }
+    ],
+    "path": "/products/{id}/variations"
+   },
+   {
+    "summary": "Update an image for a product",
+    "operationId": "updateProductImage",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "multipart/form-data": {
+         "schema": {
+          "title": "UpdateProductImageRequestBody",
+          "type": "object",
+          "required": [
+           "data"
+          ],
+          "properties": {
+           "data": {
+            "type": "string",
+            "format": "binary",
+            "description": "One image supplied in the multipart/form-data encoding"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Edited product image.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "UpdateProductImageResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the product image"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product associated"
+              },
+              "company_id": {
+               "type": "string",
+               "description": "The ID of the company"
+              },
+              "add_time": {
+               "type": "string",
+               "description": "The date of image upload."
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "product_id": 1,
+            "company_id": "1",
+            "add_time": "2025-03-10"
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "put",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/images",
+      "description": "Updates the image of a product."
+     }
+    ],
+    "path": "/products/{id}/images"
+   },
+   {
+    "summary": "Update a product",
+    "operationId": "updateProduct",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "updateProductRequest",
+          "allOf": [
+           {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string",
+              "description": "The name of the product. Cannot be an empty string"
+             }
+            }
+           },
+           {
+            "title": "productRequest",
+            "type": "object",
+            "properties": {
+             "code": {
+              "type": "string",
+              "description": "The product code"
+             },
+             "description": {
+              "type": "string",
+              "description": "The product description"
+             },
+             "unit": {
+              "type": "string",
+              "description": "The unit in which this product is sold"
+             },
+             "tax": {
+              "type": "number",
+              "description": "The tax percentage",
+              "default": 0
+             },
+             "category": {
+              "type": "number",
+              "description": "The category of the product"
+             },
+             "owner_id": {
+              "type": "integer",
+              "description": "The ID of the user who will be marked as the owner of this product. When omitted, the authorized user ID will be used"
+             },
+             "is_linkable": {
+              "type": "boolean",
+              "description": "Whether this product can be added to a deal or not",
+              "default": true
+             },
+             "visible_to": {
+              "type": "number",
+              "allOf": [
+               {
+                "type": "number",
+                "enum": [
+                 1,
+                 3,
+                 5,
+                 7
+                ]
+               }
+              ],
+              "description": "The visibility of the product. If omitted, the visibility will be set to the default visibility setting of this item type for the authorized user. Read more about visibility groups <a href=\"https://support.pipedrive.com/en/article/visibility-groups\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.<h4>Light / Growth and Professional plans</h4><table><tr><th style=\"width: 40px\">Value</th><th>Description</th></tr><tr><td>`1`</td><td>Owner &amp; followers</td><tr><td>`3`</td><td>Entire company</td></tr></table><h4>Premium / Ultimate plan</h4><table><tr><th style=\"width: 40px\">Value</th><th>Description</th></tr><tr><td>`1`</td><td>Owner only</td><tr><td>`3`</td><td>Owner's visibility group</td></tr><tr><td>`5`</td><td>Owner's visibility group and sub-groups</td></tr><tr><td>`7`</td><td>Entire company</td></tr></table>"
+             },
+             "prices": {
+              "type": "array",
+              "description": "The prices of the product in different currencies. Note that there can only be one price per product per currency. When `prices` is omitted altogether, a default price of 0 and the user's default currency will be assigned.",
+              "items": {
+               "type": "object",
+               "title": "ProductPriceRequest",
+               "required": [
+                "price",
+                "currency"
+               ],
+               "properties": {
+                "price": {
+                 "type": "number",
+                 "description": "The price of the product"
+                },
+                "cost": {
+                 "type": "number",
+                 "description": "The cost of the product"
+                },
+                "currency": {
+                 "type": "string",
+                 "description": "The currency of the price"
+                },
+                "direct_cost": {
+                 "type": "number",
+                 "description": "The direct cost of the product"
+                },
+                "notes": {
+                 "type": "string",
+                 "description": "The notes about the price"
+                }
+               }
+              }
+             },
+             "custom_fields": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+             }
+            }
+           },
+           {
+            "type": "object",
+            "properties": {
+             "billing_frequency": {
+              "type": "string",
+              "enum": [
+               "one-time",
+               "annually",
+               "semi-annually",
+               "quarterly",
+               "monthly",
+               "weekly"
+              ],
+              "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+             }
+            }
+           },
+           {
+            "type": "object",
+            "properties": {
+             "billing_frequency_cycles": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Updates product data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "UpdateProductResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "allOf": [
+              {
+               "title": "BaseProduct",
+               "allOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The ID of the product"
+                  },
+                  "name": {
+                   "type": "string",
+                   "description": "The name of the product"
+                  },
+                  "code": {
+                   "type": "string",
+                   "description": "The product code"
+                  },
+                  "unit": {
+                   "type": "string",
+                   "description": "The unit in which this product is sold"
+                  },
+                  "tax": {
+                   "type": "number",
+                   "description": "The tax percentage",
+                   "default": 0
+                  },
+                  "is_deleted": {
+                   "type": "boolean",
+                   "description": "Whether this product will be marked as deleted or not",
+                   "default": false
+                  },
+                  "is_linkable": {
+                   "type": "boolean",
+                   "description": "Whether this product can be added to a deal or not",
+                   "default": true
+                  },
+                  "visible_to": {
+                   "allOf": [
+                    {
+                     "type": "number",
+                     "enum": [
+                      1,
+                      3,
+                      5,
+                      7
+                     ]
+                    }
+                   ],
+                   "description": "Visibility of the product"
+                  },
+                  "owner_id": {
+                   "type": "integer",
+                   "description": "The ID of the Pipedrive user who owns the product"
+                  },
+                  "add_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was added"
+                  },
+                  "update_time": {
+                   "type": "string",
+                   "description": "The date and time when the product was last updated"
+                  },
+                  "description": {
+                   "type": "string",
+                   "description": "The description of the product"
+                  },
+                  "category": {
+                   "type": "string",
+                   "nullable": true,
+                   "description": "The category of the product"
+                  },
+                  "custom_fields": {
+                   "type": "object",
+                   "additionalProperties": true,
+                   "description": "An object where each key represents a custom field. All custom fields are referenced as randomly generated 40-character hashes. To clear a custom field value, set it to `null`. For multi-option fields (field type `set`), use `null` to clear the selection — sending an empty array `[]` is not supported and will result in a validation error."
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency": {
+                   "default": "one-time",
+                   "type": "string",
+                   "enum": [
+                    "one-time",
+                    "annually",
+                    "semi-annually",
+                    "quarterly",
+                    "monthly",
+                    "weekly"
+                   ],
+                   "description": "Only available in Growth and above plans\n\nHow often a customer is billed for access to a service or product\n"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "properties": {
+                  "billing_frequency_cycles": {
+                   "default": null,
+                   "type": "integer",
+                   "nullable": true,
+                   "description": "Only available in Growth and above plans\n\nThe number of times the billing frequency repeats for a product in a deal\n\nWhen `billing_frequency` is set to `one-time`, this field must be `null`\n\nWhen `billing_frequency` is set to `weekly`, this field cannot be `null`\n\nFor all the other values of `billing_frequency`, `null` represents a product billed indefinitely\n\nMust be a positive integer less or equal to 208\n"
+                  }
+                 }
+                }
+               ]
+              },
+              {
+               "type": "object",
+               "title": "PricesArray",
+               "properties": {
+                "prices": {
+                 "type": "array",
+                 "description": "The prices of the product in different currencies",
+                 "items": {
+                  "type": "object",
+                  "title": "ProductPrice",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product"
+                   },
+                   "product_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The ID of the product"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "The direct cost of the product"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Mechanical Pencil",
+            "code": "MPENCIL",
+            "description": "Product description",
+            "unit": "",
+            "tax": 0,
+            "category": "Retail",
+            "is_linkable": true,
+            "is_deleted": false,
+            "visible_to": 3,
+            "owner_id": 1234,
+            "add_time": "2019-12-19T11:36:49Z",
+            "update_time": "2019-12-19T11:36:49Z",
+            "billing_frequency": "monthly",
+            "billing_frequency_cycles": 4,
+            "prices": [
+             {
+              "product_id": 1,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 1,
+              "notes": "this is a note"
+             }
+            ],
+            "custom_fields": {
+             "type": "object",
+             "description": "A map of custom fields with hash-based keys",
+             "additionalProperties": {
+              "oneOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "number"
+               },
+               {
+                "type": "object",
+                "additionalProperties": true
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "patch",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}",
+      "description": "Updates product data."
+     }
+    ],
+    "path": "/products/{id}"
+   },
+   {
+    "summary": "Update a product variation",
+    "operationId": "updateProductVariation",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 5,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "path",
+        "name": "product_variation_id",
+        "description": "The ID of the product variation",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "updateProductVariationRequest",
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The name of the product variation. The maximum length is 255 characters."
+           },
+           "prices": {
+            "type": "array",
+            "items": {
+             "title": "ProductVariationPriceRequest",
+             "allOf": [
+              {
+               "type": "object",
+               "required": [
+                "price",
+                "currency"
+               ]
+              },
+              {
+               "title": "BaseProductVariationPrice",
+               "type": "object",
+               "properties": {
+                "price": {
+                 "type": "number",
+                 "description": "The price of the product variation"
+                },
+                "cost": {
+                 "type": "number",
+                 "description": "The cost of the product variation"
+                },
+                "currency": {
+                 "type": "string",
+                 "description": "The currency of the price"
+                },
+                "direct_cost": {
+                 "type": "number",
+                 "description": "The direct cost of the product variation"
+                },
+                "notes": {
+                 "type": "string",
+                 "description": "The notes about the price"
+                }
+               }
+              }
+             ]
+            },
+            "description": "Array of prices of the product variation. When prices is omitted altogether, a default price of 0, a default cost of 0, a default direct_cost of 0 and the user's default currency will be assigned."
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "Update product variation data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetProductVariationResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the product variation"
+              },
+              "name": {
+               "type": "string",
+               "description": "The name of the product variation"
+              },
+              "product_id": {
+               "type": "integer",
+               "description": "The ID of the product"
+              },
+              "prices": {
+               "type": "array",
+               "items": {
+                "title": "ProductVariationPrice",
+                "allOf": [
+                 {
+                  "type": "object",
+                  "properties": {
+                   "product_variation_id": {
+                    "type": "integer",
+                    "description": "The ID of the product variation"
+                   }
+                  }
+                 },
+                 {
+                  "title": "BaseProductVariationPrice",
+                  "type": "object",
+                  "properties": {
+                   "price": {
+                    "type": "number",
+                    "description": "The price of the product variation"
+                   },
+                   "cost": {
+                    "type": "number",
+                    "description": "The cost of the product variation"
+                   },
+                   "currency": {
+                    "type": "string",
+                    "description": "The currency of the price"
+                   },
+                   "direct_cost": {
+                    "type": "number",
+                    "description": "The direct cost of the product variation"
+                   },
+                   "notes": {
+                    "type": "string",
+                    "description": "The notes about the price"
+                   }
+                  }
+                 }
+                ]
+               },
+               "description": "Array of prices of the product variation"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 2,
+            "name": "Upgraded Mechanical Pencil",
+            "product_id": 1,
+            "prices": [
+             {
+              "product_variation_id": 2,
+              "price": 5,
+              "currency": "EUR",
+              "cost": 2,
+              "direct_cost": 3,
+              "notes": "This is the price for the upgraded mechanical pencil"
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "patch",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/variations/{product_variation_id}",
+      "description": "Updates product variation data."
+     }
+    ],
+    "path": "/products/{id}/variations/{product_variation_id}"
+   },
+   {
+    "summary": "Delete a product",
+    "operationId": "deleteProduct",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 3,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Deletes a product",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "description": "The ID of the removed product",
+               "type": "integer"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}",
+      "description": "Marks a product as deleted. After 30 days, the product will be permanently deleted."
+     }
+    ],
+    "path": "/products/{id}"
+   },
+   {
+    "summary": "Delete a follower from a product",
+    "operationId": "deleteProductFollower",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 6,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "path",
+        "name": "follower_id",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        },
+        "description": "The ID of the relationship between the follower and the product"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Deletes a follower from a product",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductFollowerResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "allOf": [
+                {
+                 "type": "integer"
+                }
+               ],
+               "description": "The ID of the removed follower"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers/{follower_id}",
+      "description": "Deletes a follower from a product."
+     },
+     {
+      "version": "v2",
+      "x-token-cost": 3,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "path",
+        "name": "follower_id",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        },
+        "description": "The ID of the following user"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Remove a follower",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteFollowerResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "user_id": {
+               "type": "integer",
+               "description": "Deleted follower user ID"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "user_id": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/followers/{follower_id}",
+      "description": "Deletes a user follower from the product."
+     }
+    ],
+    "path": "/products/{id}/followers/{follower_id}"
+   },
+   {
+    "summary": "Delete an image of a product",
+    "operationId": "deleteProductImage",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 6,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The ID of the deleted product image.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductImageResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of the image that was deleted from the product."
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/images",
+      "description": "Deletes the image of a product."
+     }
+    ],
+    "path": "/products/{id}/images"
+   },
+   {
+    "summary": "Delete a product variation",
+    "operationId": "deleteProductVariation",
+    "tags": [
+     "Products"
+    ],
+    "versions": [
+     {
+      "version": "v2",
+      "x-token-cost": 3,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "products:full"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the product",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "path",
+        "name": "product_variation_id",
+        "description": "The ID of the product variation",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "Delete a product variation",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "DeleteProductVariationResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "data": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "integer",
+               "description": "The ID of a deleted product variant"
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 123
+           }
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "Products"
+      ],
+      "path": "/products/{id}/variations/{product_variation_id}",
+      "description": "Deletes a product variation."
+     }
+    ],
+    "path": "/products/{id}/variations/{product_variation_id}"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1–v2 Dev References (Products) - Product Get API & More - Learn - Test - Try Now",
+   "description": "Products represent your goods or services. Explore: ✓ Product GET, POST, PUT, DELETE Requests, ✓ Path and Query Params, ✓ Strings/Arrays ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "Products",
+  "description": "Products are the goods or services you are dealing with. Each product can have N different price points - firstly, each product can have a price in N different currencies, and secondly, each product can have N variations of itself, each having N prices in different currencies. Note that only one price per variation per currency is supported. Products can be instantiated to deals. In the context of instatiation, a custom price, quantity, duration and discount can be applied.\n"
+ }
+}

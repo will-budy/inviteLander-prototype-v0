@@ -1,0 +1,1677 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/LegacyTeams",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "LegacyTeams",
+  "title": "LegacyTeams",
+  "description": "Legacy teams allow you to form groups of users within the organization for more efficient management. Previously Legacy Teams were called Teams and occupied the `v1/teams*` path. The current functionality is available at the `v1/legacyTeams*` path. The functionality and [OAuth scopes](https://pipedrive.readme.io/docs/marketplace-scopes-and-permissions-explanations) of all the Teams API endpoints remain the same.\n",
+  "paths": [
+   {
+    "summary": "Get all teams",
+    "operationId": "getTeams",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "query",
+        "name": "order_by",
+        "schema": {
+         "type": "string",
+         "enum": [
+          "id",
+          "name",
+          "manager_id",
+          "active_flag"
+         ],
+         "default": "id"
+        },
+        "description": "The field name to sort returned teams by"
+       },
+       {
+        "in": "query",
+        "name": "skip_users",
+        "schema": {
+         "title": "numberBooleanDefault0",
+         "type": "number",
+         "default": 0,
+         "enum": [
+          0,
+          1
+         ]
+        },
+        "description": "When enabled, the teams will not include IDs of member users"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of team objects",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTeamsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "title": "baseTeam",
+                "allOf": [
+                 {
+                  "title": "teamId",
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "integer",
+                    "description": "The team ID"
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "title": "updateTeamWithAdditionalProperties",
+                  "allOf": [
+                   {
+                    "title": "updateTeamRequest",
+                    "allOf": [
+                     {
+                      "title": "addTeamRequest",
+                      "type": "object",
+                      "properties": {
+                       "name": {
+                        "type": "string",
+                        "description": "The team name"
+                       },
+                       "description": {
+                        "type": "string",
+                        "description": "The team description"
+                       },
+                       "manager_id": {
+                        "type": "integer",
+                        "description": "The team manager ID"
+                       },
+                       "users": {
+                        "type": "array",
+                        "items": {
+                         "type": "integer"
+                        },
+                        "description": "The list of user IDs"
+                       }
+                      }
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "active_flag": {
+                        "allOf": [
+                         {
+                          "title": "numberBoolean",
+                          "type": "number",
+                          "enum": [
+                           0,
+                           1
+                          ]
+                         }
+                        ],
+                        "description": "Flag that indicates whether the team is active"
+                       },
+                       "deleted_flag": {
+                        "allOf": [
+                         {
+                          "title": "numberBoolean",
+                          "type": "number",
+                          "enum": [
+                           0,
+                           1
+                          ]
+                         }
+                        ],
+                        "description": "Flag that indicates whether the team is deleted"
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "type": "object",
+                    "title": "baseTeamAdditionalProperties",
+                    "properties": {
+                     "add_time": {
+                      "type": "string",
+                      "description": "The team creation time. Format: YYYY-MM-DD HH:MM:SS"
+                     },
+                     "created_by_user_id": {
+                      "type": "integer",
+                      "description": "The ID of the user who created the team"
+                     }
+                    }
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "name": "Closers",
+             "description": "Berlin office Sales Team",
+             "manager_id": 4,
+             "users": [
+              2,
+              3,
+              4,
+              5
+             ],
+             "active_flag": 1,
+             "deleted_flag": 0,
+             "add_time": "2019-10-07 09:06:09",
+             "created_by_user_id": 2
+            },
+            {
+             "id": 2,
+             "name": "Coffee",
+             "description": "London office Sales Team",
+             "manager_id": 7,
+             "users": [
+              5,
+              8
+             ],
+             "active_flag": 0,
+             "deleted_flag": 0,
+             "add_time": "2018-04-11 12:54:43",
+             "created_by_user_id": 7
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams",
+      "description": "Returns data about teams within the company."
+     }
+    ],
+    "path": "/legacyTeams"
+   },
+   {
+    "summary": "Get a single team",
+    "operationId": "getTeam",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 2,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the team",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "skip_users",
+        "schema": {
+         "title": "numberBooleanDefault0",
+         "type": "number",
+         "default": 0,
+         "enum": [
+          0,
+          1
+         ]
+        },
+        "description": "When enabled, the teams will not include IDs of member users"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The team data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTeamResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "baseTeam",
+               "allOf": [
+                {
+                 "title": "teamId",
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The team ID"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "title": "updateTeamWithAdditionalProperties",
+                 "allOf": [
+                  {
+                   "title": "updateTeamRequest",
+                   "allOf": [
+                    {
+                     "title": "addTeamRequest",
+                     "type": "object",
+                     "properties": {
+                      "name": {
+                       "type": "string",
+                       "description": "The team name"
+                      },
+                      "description": {
+                       "type": "string",
+                       "description": "The team description"
+                      },
+                      "manager_id": {
+                       "type": "integer",
+                       "description": "The team manager ID"
+                      },
+                      "users": {
+                       "type": "array",
+                       "items": {
+                        "type": "integer"
+                       },
+                       "description": "The list of user IDs"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "properties": {
+                      "active_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is active"
+                      },
+                      "deleted_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is deleted"
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "title": "baseTeamAdditionalProperties",
+                   "properties": {
+                    "add_time": {
+                     "type": "string",
+                     "description": "The team creation time. Format: YYYY-MM-DD HH:MM:SS"
+                    },
+                    "created_by_user_id": {
+                     "type": "integer",
+                     "description": "The ID of the user who created the team"
+                    }
+                   }
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Closers",
+            "description": "Berlin office Sales Team",
+            "manager_id": 4,
+            "users": [
+             2,
+             3,
+             5
+            ],
+            "active_flag": 1,
+            "deleted_flag": 0,
+            "add_time": "2019-10-07 09:06:09",
+            "created_by_user_id": 2
+           }
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Team with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "Team 1 does not exist"
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/{id}",
+      "description": "Returns data about a specific team."
+     }
+    ],
+    "path": "/legacyTeams/{id}"
+   },
+   {
+    "summary": "Get all users in a team",
+    "operationId": "getTeamUsers",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the team",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "A list of user IDs within a team",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "userIds",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "integer"
+               },
+               "description": "The list of user IDs"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            2,
+            3,
+            4,
+            5
+           ]
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Team with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "Team 1 does not exist"
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/{id}/users",
+      "description": "Returns a list of all user IDs within a team."
+     }
+    ],
+    "path": "/legacyTeams/{id}/users"
+   },
+   {
+    "summary": "Get all teams of a user",
+    "operationId": "getUserTeams",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "users:read"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the user",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       },
+       {
+        "in": "query",
+        "name": "order_by",
+        "schema": {
+         "type": "string",
+         "enum": [
+          "id",
+          "name",
+          "manager_id",
+          "active_flag"
+         ],
+         "default": "id"
+        },
+        "description": "The field name to sort returned teams by"
+       },
+       {
+        "in": "query",
+        "name": "skip_users",
+        "schema": {
+         "title": "numberBooleanDefault0",
+         "type": "number",
+         "default": 0,
+         "enum": [
+          0,
+          1
+         ]
+        },
+        "description": "When enabled, the teams will not include IDs of member users"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The list of team objects",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTeamsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "title": "baseTeam",
+                "allOf": [
+                 {
+                  "title": "teamId",
+                  "type": "object",
+                  "properties": {
+                   "id": {
+                    "type": "integer",
+                    "description": "The team ID"
+                   }
+                  }
+                 },
+                 {
+                  "type": "object",
+                  "title": "updateTeamWithAdditionalProperties",
+                  "allOf": [
+                   {
+                    "title": "updateTeamRequest",
+                    "allOf": [
+                     {
+                      "title": "addTeamRequest",
+                      "type": "object",
+                      "properties": {
+                       "name": {
+                        "type": "string",
+                        "description": "The team name"
+                       },
+                       "description": {
+                        "type": "string",
+                        "description": "The team description"
+                       },
+                       "manager_id": {
+                        "type": "integer",
+                        "description": "The team manager ID"
+                       },
+                       "users": {
+                        "type": "array",
+                        "items": {
+                         "type": "integer"
+                        },
+                        "description": "The list of user IDs"
+                       }
+                      }
+                     },
+                     {
+                      "type": "object",
+                      "properties": {
+                       "active_flag": {
+                        "allOf": [
+                         {
+                          "title": "numberBoolean",
+                          "type": "number",
+                          "enum": [
+                           0,
+                           1
+                          ]
+                         }
+                        ],
+                        "description": "Flag that indicates whether the team is active"
+                       },
+                       "deleted_flag": {
+                        "allOf": [
+                         {
+                          "title": "numberBoolean",
+                          "type": "number",
+                          "enum": [
+                           0,
+                           1
+                          ]
+                         }
+                        ],
+                        "description": "Flag that indicates whether the team is deleted"
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "type": "object",
+                    "title": "baseTeamAdditionalProperties",
+                    "properties": {
+                     "add_time": {
+                      "type": "string",
+                      "description": "The team creation time. Format: YYYY-MM-DD HH:MM:SS"
+                     },
+                     "created_by_user_id": {
+                      "type": "integer",
+                      "description": "The ID of the user who created the team"
+                     }
+                    }
+                   }
+                  ]
+                 }
+                ]
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "id": 1,
+             "name": "Closers",
+             "description": "Berlin office Sales Team",
+             "manager_id": 4,
+             "users": [
+              2,
+              3,
+              4,
+              5
+             ],
+             "active_flag": 1,
+             "deleted_flag": 0,
+             "add_time": "2019-10-07 09:06:09",
+             "created_by_user_id": 2
+            },
+            {
+             "id": 2,
+             "name": "Coffee",
+             "description": "London office Sales Team",
+             "manager_id": 7,
+             "users": [
+              5,
+              8
+             ],
+             "active_flag": 0,
+             "deleted_flag": 0,
+             "add_time": "2018-04-11 12:54:43",
+             "created_by_user_id": 7
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/user/{id}",
+      "description": "Returns data about all teams which have the specified user as a member."
+     }
+    ],
+    "path": "/legacyTeams/user/{id}"
+   },
+   {
+    "summary": "Add a new team",
+    "operationId": "addTeam",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addTeamRequest",
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "description": "The team name"
+           },
+           "description": {
+            "type": "string",
+            "description": "The team description"
+           },
+           "manager_id": {
+            "type": "integer",
+            "description": "The team manager ID"
+           },
+           "users": {
+            "type": "array",
+            "items": {
+             "type": "integer"
+            },
+            "description": "The list of user IDs"
+           }
+          },
+          "required": [
+           "name",
+           "manager_id"
+          ]
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The team data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTeamResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "baseTeam",
+               "allOf": [
+                {
+                 "title": "teamId",
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The team ID"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "title": "updateTeamWithAdditionalProperties",
+                 "allOf": [
+                  {
+                   "title": "updateTeamRequest",
+                   "allOf": [
+                    {
+                     "title": "addTeamRequest",
+                     "type": "object",
+                     "properties": {
+                      "name": {
+                       "type": "string",
+                       "description": "The team name"
+                      },
+                      "description": {
+                       "type": "string",
+                       "description": "The team description"
+                      },
+                      "manager_id": {
+                       "type": "integer",
+                       "description": "The team manager ID"
+                      },
+                      "users": {
+                       "type": "array",
+                       "items": {
+                        "type": "integer"
+                       },
+                       "description": "The list of user IDs"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "properties": {
+                      "active_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is active"
+                      },
+                      "deleted_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is deleted"
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "title": "baseTeamAdditionalProperties",
+                   "properties": {
+                    "add_time": {
+                     "type": "string",
+                     "description": "The team creation time. Format: YYYY-MM-DD HH:MM:SS"
+                    },
+                    "created_by_user_id": {
+                     "type": "integer",
+                     "description": "The ID of the user who created the team"
+                    }
+                   }
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Closers",
+            "description": "Berlin office Sales Team",
+            "manager_id": 4,
+            "users": [
+             2,
+             3,
+             5
+            ],
+            "active_flag": 1,
+            "deleted_flag": 0,
+            "add_time": "2019-10-07 09:06:09",
+            "created_by_user_id": 2
+           }
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams",
+      "description": "Adds a new team to the company and returns the created object."
+     }
+    ],
+    "path": "/legacyTeams"
+   },
+   {
+    "summary": "Add users to a team",
+    "operationId": "addTeamUser",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the team",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "addTeamUserRequest",
+          "type": "object",
+          "required": [
+           "users"
+          ],
+          "properties": {
+           "users": {
+            "type": "array",
+            "items": {
+             "type": "integer"
+            },
+            "description": "The list of user IDs"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "A list of user IDs within a team",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "userIds",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "integer"
+               },
+               "description": "The list of user IDs"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            2,
+            3,
+            4,
+            5
+           ]
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Team with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "Team 1 does not exist"
+          }
+         }
+        }
+       }
+      },
+      "method": "post",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/{id}/users",
+      "description": "Adds users to an existing team."
+     }
+    ],
+    "path": "/legacyTeams/{id}/users"
+   },
+   {
+    "summary": "Update a team",
+    "operationId": "updateTeam",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the team",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "updateTeamRequest",
+          "allOf": [
+           {
+            "title": "addTeamRequest",
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string",
+              "description": "The team name"
+             },
+             "description": {
+              "type": "string",
+              "description": "The team description"
+             },
+             "manager_id": {
+              "type": "integer",
+              "description": "The team manager ID"
+             },
+             "users": {
+              "type": "array",
+              "items": {
+               "type": "integer"
+              },
+              "description": "The list of user IDs"
+             }
+            }
+           },
+           {
+            "type": "object",
+            "properties": {
+             "active_flag": {
+              "allOf": [
+               {
+                "title": "numberBoolean",
+                "type": "number",
+                "enum": [
+                 0,
+                 1
+                ]
+               }
+              ],
+              "description": "Flag that indicates whether the team is active"
+             },
+             "deleted_flag": {
+              "allOf": [
+               {
+                "title": "numberBoolean",
+                "type": "number",
+                "enum": [
+                 0,
+                 1
+                ]
+               }
+              ],
+              "description": "Flag that indicates whether the team is deleted"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "The team data",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetTeamResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "object",
+               "title": "baseTeam",
+               "allOf": [
+                {
+                 "title": "teamId",
+                 "type": "object",
+                 "properties": {
+                  "id": {
+                   "type": "integer",
+                   "description": "The team ID"
+                  }
+                 }
+                },
+                {
+                 "type": "object",
+                 "title": "updateTeamWithAdditionalProperties",
+                 "allOf": [
+                  {
+                   "title": "updateTeamRequest",
+                   "allOf": [
+                    {
+                     "title": "addTeamRequest",
+                     "type": "object",
+                     "properties": {
+                      "name": {
+                       "type": "string",
+                       "description": "The team name"
+                      },
+                      "description": {
+                       "type": "string",
+                       "description": "The team description"
+                      },
+                      "manager_id": {
+                       "type": "integer",
+                       "description": "The team manager ID"
+                      },
+                      "users": {
+                       "type": "array",
+                       "items": {
+                        "type": "integer"
+                       },
+                       "description": "The list of user IDs"
+                      }
+                     }
+                    },
+                    {
+                     "type": "object",
+                     "properties": {
+                      "active_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is active"
+                      },
+                      "deleted_flag": {
+                       "allOf": [
+                        {
+                         "title": "numberBoolean",
+                         "type": "number",
+                         "enum": [
+                          0,
+                          1
+                         ]
+                        }
+                       ],
+                       "description": "Flag that indicates whether the team is deleted"
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "type": "object",
+                   "title": "baseTeamAdditionalProperties",
+                   "properties": {
+                    "add_time": {
+                     "type": "string",
+                     "description": "The team creation time. Format: YYYY-MM-DD HH:MM:SS"
+                    },
+                    "created_by_user_id": {
+                     "type": "integer",
+                     "description": "The ID of the user who created the team"
+                    }
+                   }
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "id": 1,
+            "name": "Closers",
+            "description": "Berlin office Sales Team",
+            "manager_id": 4,
+            "users": [
+             2,
+             3,
+             5
+            ],
+            "active_flag": 1,
+            "deleted_flag": 0,
+            "add_time": "2019-10-07 09:06:09",
+            "created_by_user_id": 2
+           }
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Team with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "Team 1 does not exist"
+          }
+         }
+        }
+       }
+      },
+      "method": "put",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/{id}",
+      "description": "Updates an existing team and returns the updated object."
+     }
+    ],
+    "path": "/legacyTeams/{id}"
+   },
+   {
+    "summary": "Delete users from a team",
+    "operationId": "deleteTeamUser",
+    "tags": [
+     "LegacyTeams"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 10,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "admin"
+        ]
+       }
+      ],
+      "parameters": [
+       {
+        "in": "path",
+        "name": "id",
+        "description": "The ID of the team",
+        "required": true,
+        "schema": {
+         "type": "integer"
+        }
+       }
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "title": "deleteTeamUserRequest",
+          "type": "object",
+          "required": [
+           "users"
+          ],
+          "properties": {
+           "users": {
+            "type": "array",
+            "items": {
+             "type": "integer"
+            },
+            "description": "The list of user IDs"
+           }
+          }
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "A list of user IDs within a team",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "userIds",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "properties": {
+              "data": {
+               "type": "array",
+               "items": {
+                "type": "integer"
+               },
+               "description": "The list of user IDs"
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": [
+            2,
+            3,
+            4,
+            5
+           ]
+          }
+         }
+        }
+       },
+       "403": {
+        "description": "Forbidden response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "You do not have permissions to do this.",
+           "error_info": "Please check developers.pipedrive.com",
+           "data": null,
+           "additional_data": null
+          }
+         }
+        }
+       },
+       "404": {
+        "description": "Team with specified ID does not exist or is inaccessible",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "failResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "Team 1 does not exist"
+          }
+         }
+        }
+       }
+      },
+      "method": "delete",
+      "tags": [
+       "LegacyTeams"
+      ],
+      "path": "/legacyTeams/{id}/users",
+      "description": "Deletes users from an existing team."
+     }
+    ],
+    "path": "/legacyTeams/{id}/users"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (LegacyTeams) - Learn - Test - Try Now",
+   "description": "Legacy teams allow you to form groups of users within the organization. See details on: ✓ Teams API Endpoints, ✓ Get Requests, ✓ Query Params ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "LegacyTeams",
+  "description": "Legacy teams allow you to form groups of users within the organization for more efficient management. Previously Legacy Teams were called Teams and occupied the `v1/teams*` path. The current functionality is available at the `v1/legacyTeams*` path. The functionality and [OAuth scopes](https://pipedrive.readme.io/docs/marketplace-scopes-and-permissions-explanations) of all the Teams API endpoints remain the same.\n"
+ }
+}

@@ -13,7 +13,8 @@
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/*.test.ts",
+    "pipedrive:refresh": "node scripts/pipedrive/crawl.mjs && node scripts/pipedrive/build-index.mjs && node scripts/pipedrive/crosscheck.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

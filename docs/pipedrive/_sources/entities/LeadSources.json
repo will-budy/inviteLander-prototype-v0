@@ -1,0 +1,116 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/LeadSources",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "LeadSources",
+  "title": "LeadSources",
+  "description": "A lead source indicates where your lead came from. Currently, these are the possible lead sources: `Manually created`, `Deal`, `Web forms`, `Prospector`, `Leadbooster`, `Live chat`, `Import`, `Website visitors`, `Workflow automation`, and `API`. Lead sources are pre-defined and cannot be edited. Please note that leads sourced from the Chatbot feature are assigned the value `Leadbooster`. Please also note that this list is not final and new sources may be added as needed.\n",
+  "paths": [
+   {
+    "summary": "Get all lead sources",
+    "operationId": "getLeadSources",
+    "tags": [
+     "LeadSources"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "leads:read",
+         "leads:full"
+        ]
+       }
+      ],
+      "x-token-cost": 2,
+      "responses": {
+       "200": {
+        "description": "The successful response containing payload in the `data` field.",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetLeadsSourceResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean"
+            },
+            "data": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "title": "LeadSource",
+              "properties": {
+               "name": {
+                "type": "string",
+                "description": "The unique name of a lead source"
+               }
+              }
+             }
+            }
+           }
+          },
+          "example": {
+           "success": true,
+           "data": [
+            {
+             "name": "Manually created"
+            },
+            {
+             "name": "Deal"
+            },
+            {
+             "name": "Web forms"
+            },
+            {
+             "name": "Prospector"
+            },
+            {
+             "name": "Leadbooster"
+            },
+            {
+             "name": "Live chat"
+            },
+            {
+             "name": "Import"
+            },
+            {
+             "name": "Website visitors"
+            },
+            {
+             "name": "Workflow automation"
+            },
+            {
+             "name": "API"
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "LeadSources"
+      ],
+      "path": "/leadSources",
+      "description": "Returns all lead sources. Please note that the list of lead sources is fixed, it cannot be modified. All leads created through the Pipedrive API will have a lead source `API` assigned.\n"
+     }
+    ],
+    "path": "/leadSources"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (LeadSources) - An API Source - Learn - Test - Try",
+   "description": "A lead API source indicates where your lead came from. See details on: ✓ GET Requests, ✓ List of Pre-Defined Lead Sources, ✓ Responses ✓ and More."
+  }
+ },
+ "tag": {
+  "name": "LeadSources",
+  "description": "A lead source indicates where your lead came from. Currently, these are the possible lead sources: `Manually created`, `Deal`, `Web forms`, `Prospector`, `Leadbooster`, `Live chat`, `Import`, `Website visitors`, `Workflow automation`, and `API`. Lead sources are pre-defined and cannot be edited. Please note that leads sourced from the Chatbot feature are assigned the value `Leadbooster`. Please also note that this list is not final and new sources may be added as needed.\n"
+ }
+}

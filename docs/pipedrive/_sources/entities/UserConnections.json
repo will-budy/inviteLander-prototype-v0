@@ -1,0 +1,125 @@
+{
+ "url": "https://developers.pipedrive.com/docs/api/v1/UserConnections",
+ "retrievedAt": "2026-12-03T17:52:42.053Z",
+ "entity": {
+  "name": "UserConnections",
+  "title": "UserConnections",
+  "description": "Manage user connections.\n",
+  "paths": [
+   {
+    "summary": "Get all user connections",
+    "operationId": "getUserConnections",
+    "tags": [
+     "UserConnections"
+    ],
+    "versions": [
+     {
+      "version": "v1",
+      "x-token-cost": 20,
+      "security": [
+       {
+        "api_key": []
+       },
+       {
+        "oauth2": [
+         "base"
+        ]
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "The data of user connections",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "GetUserConnectionsResponse",
+           "allOf": [
+            {
+             "title": "baseResponse",
+             "type": "object",
+             "properties": {
+              "success": {
+               "type": "boolean",
+               "description": "If the response is successful or not"
+              }
+             }
+            },
+            {
+             "type": "object",
+             "title": "GetUserConnectionsResponseData",
+             "properties": {
+              "data": {
+               "type": "object",
+               "description": "The object of UserConnections",
+               "properties": {
+                "google": {
+                 "type": "string",
+                 "description": "The third party ID or false in case the ID is not found"
+                }
+               }
+              }
+             }
+            }
+           ]
+          },
+          "example": {
+           "success": true,
+           "data": {
+            "google": "awesomeid-123-4567890"
+           }
+          }
+         }
+        }
+       },
+       "401": {
+        "description": "Unauthorized response",
+        "content": {
+         "application/json": {
+          "schema": {
+           "title": "unathorizedResponse",
+           "type": "object",
+           "properties": {
+            "success": {
+             "type": "boolean",
+             "description": "If the response is successful or not"
+            },
+            "error": {
+             "type": "string",
+             "description": "The error message"
+            },
+            "errorCode": {
+             "type": "integer",
+             "description": "The response error code"
+            }
+           }
+          },
+          "example": {
+           "success": false,
+           "error": "unauthorized access",
+           "errorCode": 401
+          }
+         }
+        }
+       }
+      },
+      "method": "get",
+      "tags": [
+       "UserConnections"
+      ],
+      "path": "/userConnections",
+      "description": "Returns data about all connections for the authorized user."
+     }
+    ],
+    "path": "/userConnections"
+   }
+  ],
+  "seo": {
+   "title": "Pipedrive API v1 Dev References (UserConnections) - Learn - Test - Try Now",
+   "description": "UserConnections' Endpoints hold internal/external app linking info based on the user. View the GET request URL to see all connection data for the authorized user. "
+  }
+ },
+ "tag": {
+  "name": "UserConnections",
+  "description": "Manage user connections.\n"
+ }
+}
