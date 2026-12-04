@@ -8,7 +8,12 @@ import { RateLimiter } from "./ratelimit.ts"
 import { signToken, verifyToken } from "./token.ts"
 import type { Crm, InviteRequest, Notifier, SmsVerifier, Store } from "./types.ts"
 
+import type { Tower } from "./tower/service.ts"
+import { towerRoutes } from "./tower/routes.ts"
+
 export type Deps = {
+    /** Optional local control tower: when its Slack rules are active it replaces the legacy notifier. */
+    tower?: Tower
     sms: SmsVerifier
     crm: Crm
     notifier: Notifier
@@ -84,6 +89,15 @@ export function createApp(d: Deps) {
 
     type Meta = z.infer<typeof submitBody>["meta"]
 
+    // Slack: the control tower's rules when active (channel, template, delivery log), else the configured Notifier.
+    async function notify(r: InviteRequest, kind: "new" | "updated", what: string) {
+        if (d.tower?.slackActive()) {
+            const out = await d.tower.onRequest(r, r.crm, kind)
+            if (out.some((x) => x.status === "failed")) throw new Error("tower delivery failed")
+        } else if (kind === "new") await d.notifier.newRequest(r, r.crm)
+        else await d.notifier.requestUpdated(r, r.crm, what)
+    }
+
     // Store first, then CRM, then Slack: a downstream outage must never lose a request.
     // Shared by the verified invite flow (/submit) and the unverified Senior Living intake (/lead).
     async function persist(base: { key: string; phone?: string; verified: boolean; questionSet: string; answers: Answers; meta: Meta }) {
@@ -98,10 +112,7 @@ export function createApp(d: Deps) {
             if (existing?.crm) await d.crm.updateLead(existing.crm, r)
             else { r.crm = await d.crm.createLead(r); await d.store.put(r) }
         } catch (e) { log("crm failed", e); (r.errors ??= []).push("crm") }
-        try {
-            if (existing) await d.notifier.requestUpdated(r, r.crm, "answers resubmitted")
-            else await d.notifier.newRequest(r, r.crm)
-        } catch (e) { log("notify failed", e); (r.errors ??= []).push("notify") }
+        try { await notify(r, existing ? "updated" : "new", "answers resubmitted") } catch (e) { log("notify failed", e); (r.errors ??= []).push("notify") }
         if (r.errors?.length) await d.store.put(r)
         return { r, duplicate: !!existing }
     }
@@ -153,10 +164,12 @@ export function createApp(d: Deps) {
         const next: InviteRequest = { ...r, ...(name ? { name } : {}), ...(email ? { email } : {}), updatedAt: new Date(now()).toISOString() }
         await d.store.put(next)
         try { if (next.crm) await d.crm.updateLead(next.crm, next) } catch (e) { log("crm failed", e); (next.errors ??= []).push("crm") }
-        try { await d.notifier.requestUpdated(next, next.crm, "contact details added") } catch (e) { log("notify failed", e); (next.errors ??= []).push("notify") }
+        try { await notify(next, "updated", "contact details added") } catch (e) { log("notify failed", e); (next.errors ??= []).push("notify") }
         if (next.errors?.length) await d.store.put(next)
         return c.json({ ok: true })
     })
+
+    if (d.tower) app.route("/api/tower", towerRoutes(d.tower))
 
     if (d.devRoutes) {
         app.get("/api/dev/outbox", (c) => c.json({ events: d.outbox?.list() ?? [] }))

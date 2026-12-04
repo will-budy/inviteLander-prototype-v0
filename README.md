@@ -65,6 +65,17 @@ keyed by email, with a honeypot and a tighter per-IP limit. Slack and Pipedrive 
 The **dev console** (below the panel) shows what the fake providers "sent": the verification text, the Pipedrive
 lead, and the Slack message, with the key fields from the form.
 
+## Control tower (Pipedrive table + Slack alerts)
+
+The **Control tower** button next to "Prototype v0" (or `/?view=tower`) opens a local console:
+
+1. **Connect Pipedrive**: company domain + API token (tested with `GET /api/v1/users/me`), or **Use demo data** (nothing leaves your machine).
+2. **Requests**: a table of invite and Senior Living requests read from Pipedrive: contact, owner, labels, and every form answer as a column. Click a row for details, then run documented API actions (reassign, labels, note, archive, convert to deal, delete), singly or in bulk, with the token cost shown first.
+3. **Pipedrive setup**: one click creates the lead labels and one custom field per form question, so answers are queryable in Pipedrive.
+4. **Slack alerts**: connect a bot token, pick the leads channel, and every new request posts there with a structured message (templates, rules per track/verification/channel, delivery log with retry). Claim and Archive buttons work locally through Socket Mode when an app-level token is added.
+
+Credentials stay on the server (optionally remembered in the git-ignored `.data/tower.json`). The tower is localhost-only; set `TOWER=off` to disable it. Details: [.claude/skills/invite-control-tower](.claude/skills/invite-control-tower/SKILL.md), docs in [docs/pipedrive](docs/pipedrive/README.md) and [docs/slack](docs/slack/README.md).
+
 ## Add or change a question
 
 Questions are data in [`shared/forms.ts`](shared/forms.ts). The page renders from it and the API validates against

@@ -14,7 +14,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "pipedrive:refresh": "node scripts/pipedrive/crawl.mjs && node scripts/pipedrive/build-index.mjs && node scripts/pipedrive/crosscheck.mjs"
+    "pipedrive:refresh": "node scripts/pipedrive/crawl.mjs && node scripts/pipedrive/build-index.mjs && node scripts/pipedrive/crosscheck.mjs",
+    "slack:refresh": "node scripts/slack/crawl.mjs && node scripts/slack/build-index.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

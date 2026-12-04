@@ -1,0 +1,206 @@
+{
+ "count": 13,
+ "methods": [
+  {
+   "method": "apps.connections.open",
+   "http": "POST",
+   "tier": "t3",
+   "botScopes": [],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/apps.connections.open"
+  },
+  {
+   "method": "auth.test",
+   "http": "POST",
+   "tier": "t5",
+   "botScopes": [],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/auth.test"
+  },
+  {
+   "method": "chat.delete",
+   "http": "POST",
+   "tier": "t3",
+   "botScopes": [
+    "chat:write"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [
+    "channel",
+    "ts"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/chat.delete"
+  },
+  {
+   "method": "chat.getPermalink",
+   "http": "GET",
+   "tier": "t5",
+   "botScopes": [],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [
+    "channel",
+    "message_ts"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/chat.getPermalink"
+  },
+  {
+   "method": "chat.postEphemeral",
+   "http": "POST",
+   "tier": "t4",
+   "botScopes": [
+    "chat:write"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [
+    "channel",
+    "user"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/chat.postEphemeral"
+  },
+  {
+   "method": "chat.postMessage",
+   "http": "POST",
+   "tier": "t5",
+   "botScopes": [
+    "chat:write"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [
+    "channel"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/chat.postMessage"
+  },
+  {
+   "method": "chat.update",
+   "http": "POST",
+   "tier": "t3",
+   "botScopes": [
+    "chat:write"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [
+    "channel",
+    "ts"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/chat.update"
+  },
+  {
+   "method": "conversations.info",
+   "http": "GET",
+   "tier": "t3",
+   "botScopes": [
+    "groups:read",
+    "im:read",
+    "mpim:read",
+    "channels:read"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [
+    "channel"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/conversations.info"
+  },
+  {
+   "method": "conversations.join",
+   "http": "POST",
+   "tier": "t3",
+   "botScopes": [
+    "channels:join"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [
+    "channel"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/conversations.join"
+  },
+  {
+   "method": "conversations.list",
+   "http": "GET",
+   "tier": "t2",
+   "botScopes": [
+    "groups:read",
+    "im:read",
+    "mpim:read",
+    "channels:read"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/conversations.list"
+  },
+  {
+   "method": "conversations.members",
+   "http": "GET",
+   "tier": "t4",
+   "botScopes": [
+    "groups:read",
+    "im:read",
+    "mpim:read",
+    "channels:read"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [
+    "channel"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/conversations.members"
+  },
+  {
+   "method": "users.info",
+   "http": "GET",
+   "tier": "t4",
+   "botScopes": [
+    "users:read"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/users.info"
+  },
+  {
+   "method": "users.lookupByEmail",
+   "http": "GET",
+   "tier": "t3",
+   "botScopes": [
+    "users:read.email"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [
+    "email"
+   ],
+   "source": "https://docs.slack.dev/reference/methods/users.lookupByEmail"
+  }
+ ]
+}

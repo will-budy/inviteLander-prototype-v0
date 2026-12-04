@@ -4,6 +4,7 @@ import { slackWebhook } from "./adapters/slack.ts"
 import { JsonFileStore } from "./adapters/store.ts"
 import { twilioVerifier } from "./adapters/twilio.ts"
 import type { Deps } from "./app.ts"
+import { Tower } from "./tower/service.ts"
 
 type Env = Record<string, string | undefined>
 
@@ -43,12 +44,18 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
         notifier = slackWebhook(env.SLACK_WEBHOOK_URL!)
     }
 
+    // Local control tower (Pipedrive table + Slack manager). Off in production unless TOWER=on; TOWER=off disables it anywhere.
+    const store = new JsonFileStore(env.DATA_FILE ?? ".data/requests.json")
+    const towerOn = env.TOWER ? env.TOWER === "on" : !production
+    const tower = towerOn ? new Tower({ store, file: env.TOWER_FILE ?? ".data/tower.json" }) : undefined
+    if (tower) { crmImpl = tower.dynamicCrm(crmImpl); void tower.restore() }
+
     const devRoutes = env.ENABLE_DEV_ROUTES ? env.ENABLE_DEV_ROUTES !== "0" : !production
     return {
         port: Number(env.PORT ?? 8873),
         deps: {
-            sms: smsImpl, crm: crmImpl, notifier,
-            store: new JsonFileStore(env.DATA_FILE ?? ".data/requests.json"),
+            sms: smsImpl, crm: crmImpl, notifier, tower,
+            store,
             secret,
             allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5273").split(",").map((s) => s.trim()).filter(Boolean),
             modes: { sms: sms === "fake" ? "fake" : "live", crm: crm === "fake" ? "fake" : "live", notify: notify === "fake" ? "fake" : "live" },

@@ -1,0 +1,248 @@
+/* The control tower: Pipedrive connection + setup + reading/acting on invite requests, and Slack apps (channels,
+   templates, rules, deliveries, button actions). Credentials live in server memory; with "remember" they are also written
+   to a git-ignored local file. Nothing here is exposed beyond localhost (see routes.ts). */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
+import { QUESTION_SETS, describeAnswer, getQuestionSet } from "../../shared/forms.ts"
+import { pipedriveCrm } from "../adapters/pipedrive.ts"
+import type { Crm, InviteRequest, Store } from "../types.ts"
+import { fakePipedrive } from "./fake-pipedrive.ts"
+import { fakeSlack } from "./fake-slack.ts"
+import { buildMessage, defaultTemplates, fromInvite, fromRow, sampleData, withOutcome, type NotifyData, type Template } from "./messages.ts"
+import { ACTIONS, PipedriveClient, PipedriveError, actionCatalog, fieldSpecs, listRequests, listUsers, runAction, runSetup, type ActionKey, type Mapping, type PdUser, type RequestRow } from "./pipedrive.ts"
+import { SlackClient, SlackError, postWithRecovery, type SlackChannel } from "./slack.ts"
+import { SocketRunner, type SocketStatus } from "./socket.ts"
+
+export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string }
+export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData }
+
+type Persisted = {
+    templates: Template[]; rules: Rule[]; deliveries: Delivery[]; mapping?: Mapping; forwardSubmissions: boolean; remember: boolean
+    pd?: { companyDomain: string; apiToken: string; demo: boolean }; slack?: { botToken: string; appToken?: string; demo: boolean }
+}
+const DEFAULT_RULE_ID = "default-leads"
+const id = () => crypto.randomUUID().slice(0, 8)
+
+export class Tower {
+    s: Persisted = { templates: defaultTemplates(), rules: [], deliveries: [], forwardSubmissions: false, remember: false }
+    pd?: PipedriveClient; pdDemo?: ReturnType<typeof fakePipedrive>; pdMe?: { name: string; email: string; company?: string }
+    slack?: SlackClient; slackDemo?: ReturnType<typeof fakeSlack>; slackInfo?: { team: string; bot: string }; socket?: SocketRunner; socketStatus: SocketStatus = "off"
+    private users: PdUser[] = []
+
+    constructor(private o: { store: Store; file?: string; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
+        if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
+    }
+    private save() {
+        if (!this.o.file) return
+        const { pd, slack, ...rest } = this.s
+        const out: Persisted = this.s.remember ? this.s : (rest as Persisted)
+        mkdirSync(dirname(this.o.file), { recursive: true }); writeFileSync(this.o.file, JSON.stringify(out, null, 1), { mode: 0o600 })
+    }
+    private fx(): typeof fetch { return this.o.fetchImpl ?? fetch }
+
+    /* ---------- Pipedrive ---------- */
+    async connectPipedrive(a: { demo?: boolean; companyDomain?: string; apiToken?: string; remember?: boolean; forward?: boolean }) {
+        let client: PipedriveClient
+        if (a.demo) { this.pdDemo = fakePipedrive(); client = new PipedriveClient({ companyDomain: "demo", apiToken: "demo-token" }, this.pdDemo.fetch) }
+        else {
+            const domain = String(a.companyDomain ?? "").trim().replace(/^https?:\/\//, "").replace(/\.pipedrive\.com.*$/, "")
+            if (!/^[a-z0-9-]{1,63}$/i.test(domain)) throw new Error("Company domain looks wrong. Use the part before .pipedrive.com (e.g. acme).")
+            if (!a.apiToken?.trim()) throw new Error("API token is required.")
+            this.pdDemo = undefined; client = new PipedriveClient({ companyDomain: domain, apiToken: a.apiToken.trim() }, this.fx())
+        }
+        const me = (await client.call<{ name: string; email: string; company_name?: string }>("GET", "/api/v1/users/me")).data // proves token + domain
+        this.pd = client; this.pdMe = { name: me.name, email: me.email, company: me.company_name }
+        this.s.pd = { companyDomain: client.creds.companyDomain, apiToken: client.creds.apiToken, demo: !!a.demo }
+        this.s.remember = !!a.remember; this.s.forwardSubmissions = a.demo ? true : !!a.forward
+        this.users = await listUsers(client)
+        if (a.demo) { await this.setup(); await this.seedDemo() } else if (this.s.mapping) { /* reuse saved mapping */ }
+        this.save()
+        return this.pdView()
+    }
+    disconnectPipedrive() { this.pd = undefined; this.pdDemo = undefined; this.pdMe = undefined; delete this.s.pd; this.save() }
+    async setup() {
+        if (!this.pd) throw new Error("Connect Pipedrive first.")
+        const r = await runSetup(this.pd); this.s.mapping = r.mapping; this.save(); return r.created
+    }
+    private async seedDemo() {
+        const crm = this.dynamicCrm(undefined as never), at = new Date().toISOString()
+        const mk = (key: string, set: string, answers: Record<string, unknown>, extra: Partial<InviteRequest> = {}): InviteRequest => ({ id: crypto.randomUUID(), key, verified: !key.startsWith("email:"), createdAt: at, updatedAt: at, source: { questionSet: set }, answers: answers as never, ...extra })
+        const seeds = [
+            mk("+14155550123", "qualifier", { role: "founder", companySize: "small", goals: ["inbox", "ops"], linkedin: "https://www.linkedin.com/in/ada" }, { phone: "+14155550123", name: "Ada Lovelace", email: "ada@analytical.co" }),
+            mk("+12125550188", "deep", { fullName: "Grace Hopper", workEmail: "grace@navy.dev", company: "Compiler Co", role: "exec", stage: "growth", goals: ["research", "sales"], why: "Replace our manual reporting.", linkedin: "https://www.linkedin.com/in/grace" }, { phone: "+12125550188" }),
+            mk("email:sam.lee@demo-seniorliving.org", "senior-living", { firstName: "Sam", lastName: "Lee", email: "sam.lee@demo-seniorliving.org", phone: "", organization: "Acme Senior Living", metBefore: "event", orgType: ["operator", "vendor"] }),
+            mk("email:pat@demo-sunrise.org", "senior-living-extended", { firstName: "Pat", lastName: "Doe", email: "pat@demo-sunrise.org", phone: "(703) 470-6037", organization: "Sunrise Care", metBefore: "no", orgType: ["operator"], workOn: ["inbox", "comms"], teamSize: "40", teammates: "3", inspiration: "Free up my team's time." }),
+        ]
+        for (const r of seeds) { r.crm = await crm.createLead(r); await this.o.store.put({ ...r }) }
+    }
+    /** The Crm used by the lander's /api routes: the tower's connection when forwarding is on, else the configured base. */
+    dynamicCrm(base: Crm): Crm {
+        const self = this
+        const real = (): Crm | undefined => {
+            if (!self.pd || !self.s.forwardSubmissions) return undefined
+            return pipedriveCrm(self.pd.creds, self.pdDemo?.fetch ?? self.fx(), () => self.s.mapping)
+        }
+        return { createLead: (r) => (real() ?? base).createLead(r), updateLead: (ref, r) => (real() ?? base).updateLead(ref, r) }
+    }
+
+    async requests(includeArchived = false) {
+        if (!this.pd) throw new Error("Connect Pipedrive first.")
+        const { rows, users } = await listRequests(this.pd, this.s.mapping, { includeArchived })
+        this.users = users
+        // Option B fallback: if Pipedrive has no answers for a lead (fields not set up / older leads), use what our own Store captured.
+        const stored = await this.o.store.list()
+        for (const row of rows) {
+            if (row.answerSource !== "none") continue
+            const r = stored.find((x) => x.crm?.id === row.id)
+            if (!r) continue
+            const set = getQuestionSet(r.source.questionSet)
+            for (const f of set?.fields ?? []) { const v = describeAnswer(f, (r.answers as Record<string, unknown>)[f.id] as never); if (v && v !== "—") row.answers[f.id] = v }
+            row.answerSource = "store"; row.unverified = !r.verified
+        }
+        const used = new Set(rows.flatMap((r) => Object.keys(r.answers)))
+        const columns = fieldSpecs().filter((f) => used.has(f.id)).map((f) => ({ id: f.id, label: f.label }))
+        return { rows, users, columns, actions: actionCatalog(), meter: this.pd.meter }
+    }
+    async act(key: ActionKey, leadIds: string[], arg: { ownerId?: number; labelIds?: string[]; text?: string; reason?: string }) {
+        if (!this.pd) throw new Error("Connect Pipedrive first.")
+        if (!ACTIONS.some((a) => a.key === key)) throw new Error("Unknown action")
+        const results: { id: string; ok: boolean; error?: string }[] = []
+        for (const lid of leadIds) {
+            try { await runAction(this.pd, key, lid, arg); results.push({ id: lid, ok: true }) }
+            catch (e) { results.push({ id: lid, ok: false, error: e instanceof Error ? e.message : String(e) }) }
+        }
+        return results
+    }
+
+    /* ---------- Slack ---------- */
+    async connectSlack(a: { demo?: boolean; botToken?: string; appToken?: string; remember?: boolean }) {
+        let c: SlackClient
+        if (a.demo) { this.slackDemo = fakeSlack(); c = new SlackClient("xoxb-demo", this.slackDemo.fetch) }
+        else {
+            if (!a.botToken?.startsWith("xoxb-")) throw new Error("Bot token should start with xoxb-.")
+            if (a.appToken && !a.appToken.startsWith("xapp-")) throw new Error("App-level token should start with xapp-.")
+            this.slackDemo = undefined; c = new SlackClient(a.botToken.trim(), this.fx())
+        }
+        const t = await c.authTest()
+        this.slack = c; this.slackInfo = { team: t.team, bot: t.user }
+        this.s.slack = { botToken: c.token, appToken: a.appToken?.trim() || undefined, demo: !!a.demo }; this.s.remember = this.s.remember || !!a.remember
+        this.socket?.stop(); this.socket = undefined; this.socketStatus = "off"
+        if (this.s.slack.appToken && !a.demo) await this.startSocket()
+        this.save()
+        return this.slackView()
+    }
+    private async startSocket() {
+        const app = this.s.slack?.appToken; if (!app) return
+        this.socket = new SocketRunner({ appToken: app, fetchImpl: this.fx(), WebSocketImpl: this.o.WebSocketImpl, onInteractive: (p) => this.interactive(p), onStatus: (st) => { this.socketStatus = st } })
+        await this.socket.start()
+    }
+    disconnectSlack() { this.socket?.stop(); this.socket = undefined; this.slack = undefined; this.slackDemo = undefined; this.slackInfo = undefined; delete this.s.slack; this.save() }
+    async channels(): Promise<SlackChannel[]> { if (!this.slack) throw new Error("Connect Slack first."); return this.slack.listChannels() }
+    async joinChannel(ch: string) { if (!this.slack) throw new Error("Connect Slack first."); await this.slack.join(ch) }
+
+    setTemplates(t: Template[]) { this.s.templates = t; this.save() }
+    setRules(r: Rule[]) { this.s.rules = r; this.save() }
+    async setDefaultChannel(channel: string) {
+        const ch = (await this.channels()).find((c) => c.id === channel); if (!ch) throw new Error("Channel not found")
+        const rule: Rule = { id: DEFAULT_RULE_ID, name: "Every new invite request → leads channel", enabled: true, events: ["new"], tracks: [], verifiedOnly: false, channel: ch.id, channelName: ch.name, templateId: "auto" }
+        const rules = this.s.rules.filter((r) => r.id !== DEFAULT_RULE_ID); this.setRules([rule, ...rules]); return rule
+    }
+    slackActive() { return !!this.slack && this.s.rules.some((r) => r.enabled) }
+    /** "auto" (or an unknown id) picks the template for the request's track. */
+    private tpl(idv: string, track: string) { return this.s.templates.find((t) => t.id === idv) ?? this.s.templates.find((t) => t.id === (track === "senior-living" ? "senior-default" : "invite-default")) ?? this.s.templates[0]! }
+
+    private async deliver(rule: { id?: string; name?: string; channel: string; channelName: string; templateId: string }, data: NotifyData, prior?: Delivery): Promise<Delivery> {
+        const t = this.tpl(rule.templateId, data.track), msg = buildMessage(t, data)
+        const d: Delivery = prior ?? { id: id(), at: new Date().toISOString(), kind: "message", ruleId: rule.id, ruleName: rule.name, channel: rule.channel, channelName: rule.channelName, leadId: data.leadId, title: data.title, status: "failed", attempts: 0, templateId: t.id, data }
+        d.attempts++
+        try {
+            if (!this.slack) throw new Error("Slack is not connected")
+            const r = await postWithRecovery(this.slack, rule.channel, msg.text, msg.blocks)
+            d.status = "sent"; d.ts = r.ts; delete d.error
+            d.permalink = await this.slack.permalink(rule.channel, r.ts).then((x) => x.permalink).catch(() => undefined)
+        } catch (e) { d.status = "failed"; d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e) }
+        if (!prior) this.s.deliveries.unshift(d)
+        this.s.deliveries = this.s.deliveries.slice(0, 300); this.save()
+        return d
+    }
+    /** Called by the lander's submit path. Evaluates every enabled rule; failures are logged, never thrown. */
+    async onRequest(r: InviteRequest, crm: { id: string; url?: string } | undefined, kind: "new" | "updated") {
+        const track = getQuestionSet(r.source.questionSet)?.track ?? "invite"
+        const owner = this.users.find((u) => u.id === this.s.mapping?.ownerId)?.name
+        const data = fromInvite(r, crm, owner)
+        const out: Delivery[] = []
+        for (const rule of this.s.rules) {
+            if (!rule.enabled || !rule.events.includes(kind)) continue
+            if (rule.tracks.length && !rule.tracks.includes(track as never)) continue
+            if (rule.verifiedOnly && !r.verified) continue
+            out.push(await this.deliver(rule, data))
+        }
+        return out
+    }
+    async sendTest(channel: string, templateId: string, leadId?: string) {
+        const ch = (await this.channels()).find((c) => c.id === channel); if (!ch) throw new Error("Channel not found")
+        let data = sampleData("invite")
+        if (leadId && this.pd) { const { rows } = await this.requests(); const row = rows.find((x) => x.id === leadId); if (row) data = fromRow(row) }
+        else if (this.s.templates.find((t) => t.id === templateId)?.id.startsWith("senior")) data = sampleData("senior-living")
+        return this.deliver({ id: "test", name: "Test message", channel: ch.id, channelName: ch.name, templateId }, { ...data, title: "[TEST] " + data.title })
+    }
+    async resend(leadId: string, channel: string, templateId: string) {
+        const ch = (await this.channels()).find((c) => c.id === channel); if (!ch) throw new Error("Channel not found")
+        const { rows } = await this.requests(true); const row = rows.find((x) => x.id === leadId); if (!row) throw new Error("Lead not found")
+        return this.deliver({ id: "manual", name: "Manual send", channel: ch.id, channelName: ch.name, templateId }, fromRow(row))
+    }
+    async retry(deliveryId: string) {
+        const d = this.s.deliveries.find((x) => x.id === deliveryId); if (!d || d.kind !== "message" || !d.data) throw new Error("Nothing to retry")
+        return this.deliver({ id: d.ruleId, name: d.ruleName, channel: d.channel, channelName: d.channelName, templateId: d.templateId ?? "" }, d.data, d)
+    }
+
+    /** Slack block_actions payload (from Socket Mode). Claim = set the Pipedrive owner to the user with the clicker's email. */
+    async interactive(p: any) {
+        if (p?.type !== "block_actions" || !this.slack) return
+        const a = p.actions?.[0]; if (!a || !["tower_claim", "tower_archive"].includes(a.action_id)) return
+        const channel: string = p.channel?.id, ts: string = p.message?.ts, user: string = p.user?.id
+        let lead = ""; try { lead = JSON.parse(a.value).lead } catch { return }
+        const parent = this.s.deliveries.find((d) => d.kind === "message" && d.leadId === lead && d.ts === ts)
+        const log = (status: "sent" | "failed", title: string, error?: string) => { this.s.deliveries.unshift({ id: id(), at: new Date().toISOString(), kind: "action", channel, channelName: parent?.channelName ?? channel, leadId: lead, title, status, attempts: 1, error }); this.save() }
+        const say = (text: string) => this.slack!.ephemeral(channel, user, text).catch(() => undefined)
+        const redraw = async (status: string, ownerName?: string) => {
+            if (!parent?.data) return
+            const t = this.tpl(parent.templateId ?? "", parent.data.track)
+            const m = buildMessage(t, { ...parent.data, ownerName: ownerName ?? parent.data.ownerName })
+            if (ownerName) parent.data.ownerName = ownerName
+            await this.slack!.update(channel, ts, m.text, withOutcome(m.blocks as any[], status))
+        }
+        if (!this.pd) { await say("Pipedrive isn't connected in the control tower, so I can't do that."); return log("failed", `${a.action_id} (no Pipedrive)`, "pipedrive not connected") }
+        try {
+            if (a.action_id === "tower_claim") {
+                const email = (await this.slack.userInfo(user)).user.profile?.email
+                if (!email) { await say("I can't read your Slack email. Add the `users:read.email` scope to the app, then try again."); return log("failed", "claim", "no email scope") }
+                const owner = (this.users.length ? this.users : await listUsers(this.pd)).find((u) => u.email.toLowerCase() === email.toLowerCase() && u.active)
+                if (!owner) { await say(`No active Pipedrive user has the email ${email}.`); return log("failed", "claim", "no matching pipedrive user") }
+                await runAction(this.pd, "assign", lead, { ownerId: owner.id })
+                await redraw(`✅ Claimed by <@${user}> (${owner.name})`, owner.name); log("sent", `claimed by ${owner.name}`)
+            } else {
+                await runAction(this.pd, "archive", lead, { reason: "archived from Slack" })
+                await redraw(`🗄 Archived by <@${user}>`); log("sent", "archived from Slack")
+            }
+        } catch (e) { const msg = e instanceof PipedriveError || e instanceof SlackError || e instanceof Error ? e.message : String(e); await say(`That didn't work: ${msg}`); log("failed", a.action_id, msg) }
+    }
+    /** Demo only: pretend a Slack user clicked a button (no workspace needed). */
+    async simulateClick(deliveryId: string, action: "tower_claim" | "tower_archive", slackUser = "U_WILL") {
+        const d = this.s.deliveries.find((x) => x.id === deliveryId); if (!d?.ts || !d.leadId) throw new Error("Delivery has no message to click")
+        await this.interactive({ type: "block_actions", user: { id: slackUser }, channel: { id: d.channel }, message: { ts: d.ts }, actions: [{ action_id: action, value: JSON.stringify({ lead: d.leadId }) }] })
+    }
+
+    /* ---------- views (never include secrets) ---------- */
+    pdView() { return { connected: !!this.pd, demo: !!this.pdDemo, domain: this.pd?.creds.companyDomain, user: this.pdMe, mapping: this.s.mapping ? { labels: Object.keys(this.s.mapping.labelIds).length, fields: Object.keys(this.s.mapping.fieldKeys).length, setupAt: this.s.mapping.setupAt } : null, forwardSubmissions: this.s.forwardSubmissions, meter: this.pd?.meter, remembered: this.s.remember && !!this.s.pd } }
+    slackView() { return { connected: !!this.slack, demo: !!this.slackDemo, team: this.slackInfo?.team, bot: this.slackInfo?.bot, buttons: this.socketStatus, buttonsConfigured: !!this.s.slack?.appToken || !!this.slackDemo, socketError: this.socket?.lastError || undefined, rules: this.s.rules, templates: this.s.templates, activeRules: this.s.rules.filter((r) => r.enabled).length } }
+    view() { return { pipedrive: this.pdView(), slack: this.slackView(), fieldSpecs: fieldSpecs().length } }
+
+    /** Re-connect from a remembered local file at startup (real credentials only). */
+    async restore() {
+        const { pd, slack } = this.s
+        if (pd && !pd.demo) await this.connectPipedrive({ companyDomain: pd.companyDomain, apiToken: pd.apiToken, remember: true, forward: this.s.forwardSubmissions }).catch(() => undefined)
+        if (slack && !slack.demo) await this.connectSlack({ botToken: slack.botToken, appToken: slack.appToken, remember: true }).catch(() => undefined)
+    }
+}
+export { QUESTION_SETS }

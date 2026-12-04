@@ -53,3 +53,16 @@ documented shapes.
 ## Pipedrive: documentation and skills
 
 The Pipedrive adapter is checked against the published API reference (see [docs/pipedrive/README.md](pipedrive/README.md)). Do the live-account steps in the `invite-activation` skill (`.claude/skills/invite-activation/SKILL.md`) last: sandbox smoke test, config discovery, optional webhook, production cutover, rollback.
+
+## Control tower: live testing (do last)
+
+Everything below is verified offline against docs and fakes only; these steps prove it on real accounts. Use a Pipedrive sandbox/trial and a private test Slack channel first.
+
+1. `npm run dev`, open the Control tower, **Connect Pipedrive** with the sandbox token (leave "send local form submissions" off). Expect: user and company shown, `x-daily-requests-left` populated.
+2. **Run setup**. Check in Pipedrive: three `Budy ·` lead labels exist; Settings > Data fields > Deal shows the `Budy ·` custom fields. Confirm re-running creates nothing.
+3. Create a test lead by hand in Pipedrive with a `Budy · Invite` label; confirm it appears in Requests with the right person and owner.
+4. Reconnect with "send local form submissions" ticked; submit the form. Confirm the lead has label, owner and answers in its custom fields, the Note, and a row in the table with answers from Pipedrive.
+5. Run each action on a throwaway lead (assign, labels, note, archive, unarchive, convert, delete) and confirm the result in Pipedrive.
+6. **Connect Slack** (bot token), choose a private test channel (invite the bot), **Send test**, then **Turn on** auto-post and submit the form: one message, correct fields, permalink in the delivery log.
+7. Add the app-level token, reconnect, click **Claim** and **Archive** in Slack: owner changes (requires the clicker's Slack email to match a Pipedrive user), message updates, delivery log records the action.
+8. Unverified assumptions to record the outcome of: lead inbox URL pattern, custom-field keys on `POST /api/v1/leads`, response shapes, header values, Slack `users:read.email` availability.

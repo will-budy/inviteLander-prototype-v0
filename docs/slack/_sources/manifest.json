@@ -1,0 +1,202 @@
+{
+ "retrievedAt": "2026-12-04T00:06:34.618Z",
+ "source": "https://docs.slack.dev",
+ "pages": [
+  {
+   "page": "apis/events-api/using-socket-mode",
+   "url": "https://docs.slack.dev/apis/events-api/using-socket-mode",
+   "bytes": 21432
+  },
+  {
+   "page": "apis/web-api/rate-limits",
+   "url": "https://docs.slack.dev/apis/web-api/rate-limits",
+   "bytes": 10922
+  },
+  {
+   "page": "authentication/tokens",
+   "url": "https://docs.slack.dev/authentication/tokens",
+   "bytes": 13047
+  },
+  {
+   "page": "interactivity/handling-user-interaction",
+   "url": "https://docs.slack.dev/interactivity/handling-user-interaction",
+   "bytes": 17467
+  },
+  {
+   "page": "messaging/formatting-message-text",
+   "url": "https://docs.slack.dev/messaging/formatting-message-text",
+   "bytes": 36568
+  },
+  {
+   "page": "block-kit",
+   "url": "https://docs.slack.dev/block-kit",
+   "bytes": 13269
+  },
+  {
+   "page": "reference/block-kit/blocks",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks",
+   "bytes": 3971
+  },
+  {
+   "page": "reference/block-kit/composition-objects/text-object",
+   "url": "https://docs.slack.dev/reference/block-kit/composition-objects/text-object",
+   "bytes": 4156
+  },
+  {
+   "page": "messaging",
+   "url": "https://docs.slack.dev/messaging",
+   "bytes": 15499
+  },
+  {
+   "page": "messaging/sending-messages-using-incoming-webhooks",
+   "url": "https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks",
+   "bytes": 15846
+  },
+  {
+   "page": "reference/app-manifest",
+   "url": "https://docs.slack.dev/reference/app-manifest",
+   "bytes": 54052
+  },
+  {
+   "page": "reference/block-kit/block-elements/button-element",
+   "url": "https://docs.slack.dev/reference/block-kit/block-elements/button-element",
+   "bytes": 14230
+  },
+  {
+   "page": "reference/block-kit/blocks/actions-block",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks/actions-block",
+   "bytes": 18458
+  },
+  {
+   "page": "reference/block-kit/blocks/context-block",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks/context-block",
+   "bytes": 3743
+  },
+  {
+   "page": "reference/block-kit/blocks/divider-block",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks/divider-block",
+   "bytes": 2223
+  },
+  {
+   "page": "reference/block-kit/blocks/header-block",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks/header-block",
+   "bytes": 2886
+  },
+  {
+   "page": "reference/block-kit/blocks/section-block",
+   "url": "https://docs.slack.dev/reference/block-kit/blocks/section-block",
+   "bytes": 10683
+  },
+  {
+   "page": "reference/interaction-payloads/block_actions-payload",
+   "url": "https://docs.slack.dev/reference/interaction-payloads/block_actions-payload",
+   "bytes": 12680
+  },
+  {
+   "page": "reference/methods/apps.connections.open",
+   "url": "https://docs.slack.dev/reference/methods/apps.connections.open",
+   "bytes": 7120
+  },
+  {
+   "page": "reference/methods/auth.test",
+   "url": "https://docs.slack.dev/reference/methods/auth.test",
+   "bytes": 7134
+  },
+  {
+   "page": "reference/methods/chat.delete",
+   "url": "https://docs.slack.dev/reference/methods/chat.delete",
+   "bytes": 9060
+  },
+  {
+   "page": "reference/methods/chat.getPermalink",
+   "url": "https://docs.slack.dev/reference/methods/chat.getPermalink",
+   "bytes": 7875
+  },
+  {
+   "page": "reference/methods/chat.postEphemeral",
+   "url": "https://docs.slack.dev/reference/methods/chat.postEphemeral",
+   "bytes": 17314
+  },
+  {
+   "page": "reference/methods/chat.postMessage",
+   "url": "https://docs.slack.dev/reference/methods/chat.postMessage",
+   "bytes": 28252
+  },
+  {
+   "page": "reference/methods/chat.update",
+   "url": "https://docs.slack.dev/reference/methods/chat.update",
+   "bytes": 16512
+  },
+  {
+   "page": "reference/methods/conversations.info",
+   "url": "https://docs.slack.dev/reference/methods/conversations.info",
+   "bytes": 11105
+  },
+  {
+   "page": "reference/methods/conversations.join",
+   "url": "https://docs.slack.dev/reference/methods/conversations.join",
+   "bytes": 8512
+  },
+  {
+   "page": "reference/methods/conversations.list",
+   "url": "https://docs.slack.dev/reference/methods/conversations.list",
+   "bytes": 14181
+  },
+  {
+   "page": "reference/methods/conversations.members",
+   "url": "https://docs.slack.dev/reference/methods/conversations.members",
+   "bytes": 9365
+  },
+  {
+   "page": "reference/methods/users.lookupByEmail",
+   "url": "https://docs.slack.dev/reference/methods/users.lookupByEmail",
+   "bytes": 10121
+  },
+  {
+   "page": "reference/methods/users.info",
+   "url": "https://docs.slack.dev/reference/methods/users.info",
+   "bytes": 10584
+  },
+  {
+   "page": "reference/scopes/channels.join",
+   "url": "https://docs.slack.dev/reference/scopes/channels.join",
+   "bytes": 943
+  },
+  {
+   "page": "reference/scopes/connections.write",
+   "url": "https://docs.slack.dev/reference/scopes/connections.write",
+   "bytes": 1347
+  },
+  {
+   "page": "reference/scopes/users.read",
+   "url": "https://docs.slack.dev/reference/scopes/users.read",
+   "bytes": 1819
+  },
+  {
+   "page": "reference/scopes/users.read.email",
+   "url": "https://docs.slack.dev/reference/scopes/users.read.email",
+   "bytes": 2182
+  },
+  {
+   "page": "reference/scopes/channels.read",
+   "url": "https://docs.slack.dev/reference/scopes/channels.read",
+   "bytes": 2615
+  },
+  {
+   "page": "reference/scopes/chat.write",
+   "url": "https://docs.slack.dev/reference/scopes/chat.write",
+   "bytes": 2913
+  },
+  {
+   "page": "reference/scopes/chat.write.public",
+   "url": "https://docs.slack.dev/reference/scopes/chat.write.public",
+   "bytes": 1253
+  },
+  {
+   "page": "reference/scopes/groups.read",
+   "url": "https://docs.slack.dev/reference/scopes/groups.read",
+   "bytes": 2699
+  }
+ ],
+ "failures": []
+}
