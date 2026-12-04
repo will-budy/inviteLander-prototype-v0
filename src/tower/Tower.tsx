@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Requests } from "./Requests.tsx"
+import { ModeToggle, Validation, type ValMode } from "./Validation.tsx"
 import { SlackTab } from "./Slack.tsx"
 import { Chip, Toast, t, useToast, useTowerState, when, type PdView } from "./shared.tsx"
 
@@ -9,20 +10,22 @@ export function Tower() {
     const { state, refresh } = useTowerState()
     const toast = useToast()
     const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get("tab") as Tab) || "requests")
+    const [mode, setMode] = useState<ValMode>(() => (new URLSearchParams(location.search).get("mode") === "validation" ? "validation" : "requests"))
+    const goMode = (m: ValMode) => { setMode(m); const u = new URL(location.href); m === "validation" ? u.searchParams.set("mode", m) : u.searchParams.delete("mode"); history.replaceState(null, "", u) }
     const go = (x: Tab) => { setTab(x); const u = new URL(location.href); u.searchParams.set("tab", x); history.replaceState(null, "", u) }
     if (!state) return <main className="tw"><p className="tw-empty">Control tower is not available. It runs only on localhost, and is off when <code>TOWER=off</code> or in production.</p></main>
     const pd = state.pipedrive
     return (
         <main className="tw">
             <div className="tw-head">
-                <div><h1 className="tw-title">Invite requests · control tower</h1><p className="tw-sub">Read invite requests from Pipedrive, act on them through the documented API, and manage the Slack alerts. Runs locally; credentials stay on this machine.</p></div>
+                <div><ModeToggle mode={mode} onChange={goMode} /><p className="tw-sub">Read invite requests from Pipedrive, act on them through the documented API, and manage the Slack alerts. Runs locally; credentials stay on this machine.</p></div>
                 <div className="tw-status">
                     <Chip kind={pd.connected ? "ok" : "mute"}>Pipedrive: {pd.connected ? (pd.demo ? "demo data" : pd.domain) : "not connected"}</Chip>
                     <Chip kind={state.slack.connected ? "ok" : "mute"}>Slack: {state.slack.connected ? (state.slack.demo ? "demo" : state.slack.team) : "not connected"}</Chip>
                     {state.slack.activeRules > 0 && <Chip kind="blue">{state.slack.activeRules} auto-post rule{state.slack.activeRules > 1 ? "s" : ""}</Chip>}
                 </div>
             </div>
-            {!pd.connected ? <Connect onToast={toast} refresh={refresh} /> : (
+            {mode === "validation" ? <Validation tower={state} refreshTower={refresh} /> : !pd.connected ? <Connect onToast={toast} refresh={refresh} /> : (
                 <>
                     <nav className="tw-tabs" role="tablist">
                         {(["requests", "setup", "slack"] as Tab[]).map((x) => <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? "on" : undefined} onClick={() => go(x)}>{x === "requests" ? "Requests" : x === "setup" ? "Pipedrive setup" : "Slack alerts"}</button>)}

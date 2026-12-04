@@ -34,6 +34,7 @@ export class SlackClient {
     join(channel: string) { return this.api("conversations.join", { channel }) }
     post(channel: string, text: string, blocks?: unknown[]) { return this.api<{ ts: string; channel: string }>("chat.postMessage", { channel, text, blocks, unfurl_links: false }) }
     update(channel: string, ts: string, text: string, blocks?: unknown[]) { return this.api("chat.update", { channel, ts, text, blocks }) }
+    delete(channel: string, ts: string) { return this.api("chat.delete", { channel, ts }) }
     ephemeral(channel: string, user: string, text: string) { return this.api("chat.postEphemeral", { channel, user, text }) }
     userInfo(user: string) { return this.api<{ user: { id: string; name: string; real_name?: string; profile?: { email?: string } } }>("users.info", { user }) }
     permalink(channel: string, ts: string) { return this.api<{ permalink: string }>("chat.getPermalink", { channel, message_ts: ts }) }

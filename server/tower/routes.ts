@@ -4,6 +4,7 @@ import { Hono, type Context } from "hono"
 import { ACTIONS, fieldSpecs, type ActionKey } from "./pipedrive.ts"
 import type { Tower } from "./service.ts"
 import { buildMessage, sampleData } from "./messages.ts"
+import { ValidationService } from "../validation/service.ts"
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
 export function towerRoutes(t: Tower) {
@@ -55,5 +56,26 @@ export function towerRoutes(t: Tower) {
         const b = await body(c); await t.simulateClick(b.id, b.action === "tower_archive" ? "tower_archive" : "tower_claim", b.user); return c.json({ ok: true })
     }))
     app.get("/slack/demo-feed", (c) => c.json({ messages: t.slackDemo?.messages ?? [], ephemerals: t.slackDemo?.ephemerals ?? [] }))
+
+    /* ---------- validation testing suite ---------- */
+    const v = new ValidationService(t, t.stateFile ? t.stateFile.replace(/tower\.json$/, "validation-runs.json") : undefined)
+    const vnum = (x: string | undefined) => (x ? Number(x) : undefined)
+    app.get("/validation/state", (c) => c.json(v.state()))
+    app.get("/validation/catalog", (c) => c.json(v.catalog()))
+    app.get("/validation/capabilities", (c) => c.json({ capabilities: v.capabilities() }))
+    app.get("/validation/compare", (c) => c.json(v.compare()))
+    app.post("/validation/env", guard(async (c) => { const b = await body(c); t.envTag = b.env === "sandbox" ? "sandbox" : "production"; return c.json(v.state()) }))
+    app.post("/validation/run", guard(async (c) => { const b = await body(c); return c.json({ run: await v.run({ tier: b.tier === "live" ? "live" : "offline", stages: Array.isArray(b.stages) ? b.stages.map(Number) : undefined, checks: Array.isArray(b.checks) ? b.checks.map(String) : undefined, slackChannel: b.slackChannel || undefined, confirm: b.confirm, manualWaitMs: b.manualWaitMs }) }) }))
+    app.post("/validation/stop", (c) => { v.stop(); return c.json({ ok: true }) })
+    app.get("/validation/runs/:id", (c) => { const r = v.get(c.req.param("id")); return r ? c.json({ run: r }) : c.json({ error: "no such run" }, 404) })
+    app.get("/validation/current", (c) => c.json({ run: v.current ?? null }))
+    app.get("/validation/calls", (c) => c.json({ calls: v.calls({ runId: c.req.query("runId"), integration: c.req.query("integration"), checkId: c.req.query("checkId"), status: c.req.query("status") as any, since: vnum(c.req.query("since")), limit: vnum(c.req.query("limit")) }), lastSeq: t.recorder.lastSeq }))
+    app.get("/validation/export", guard((c) => {
+        const f = c.req.query("format") === "json" ? "json" : c.req.query("format") === "curl" ? "curl" : "md"
+        const out = v.export(f, { runId: c.req.query("runId"), mask: c.req.query("mask") !== "0", onlyFailures: c.req.query("failures") === "1" })
+        return c.body(out.body, 200, { "content-type": out.type + "; charset=utf-8" })
+    }))
+    app.post("/validation/fixtures/promote", guard(async (c) => c.json(v.promote((await body(c)).callId))))
+    app.post("/validation/sweep", guard(async (c) => { const b = await body(c); return c.json(await v.sweep({ dryRun: b.dryRun !== false, confirm: b.confirm })) }))
     return app
 }

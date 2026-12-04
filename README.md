@@ -76,6 +76,16 @@ The **Control tower** button next to "Prototype v0" (or `/?view=tower`) opens a 
 
 Credentials stay on the server (optionally remembered in the git-ignored `.data/tower.json`). The tower is localhost-only; set `TOWER=off` to disable it. Details: [.claude/skills/invite-control-tower](.claude/skills/invite-control-tower/SKILL.md), docs in [docs/pipedrive](docs/pipedrive/README.md) and [docs/slack](docs/slack/README.md).
 
+### Validation testing suite
+
+The headline toggle **Invite requests · control tower | Validation testing suite** (or `/?view=tower&mode=validation`) opens a test console:
+
+- **Offline & demo** runs every check against the in-memory Pipedrive and Slack fakes with no credentials: reads, setup, a full lead lifecycle on marker records, Slack post/update/delete, Socket Mode envelopes, and strict mode (restricted scopes, 429, 5xx, network loss). Every call is verified against the crawled docs.
+- **Live (with credentials)** is locked until a real Pipedrive account is connected, then runs the same checks against it in stages, behind a typed-domain confirmation, a production second confirmation and a token-budget guard. Writes only touch `[VT <run>]` marker records and are cleaned up.
+- Results group by stage, integration or feature, expand/collapse per check and step, and copy as Markdown, JSON or cURL (tokens always redacted, emails/phones masked by default). Also: call log, assumptions ledger, capabilities matrix, fake-vs-live comparison, fixture promotion and an orphan sweeper.
+
+Details: [.claude/skills/invite-validation-suite](.claude/skills/invite-validation-suite/SKILL.md).
+
 ## Add or change a question
 
 Questions are data in [`shared/forms.ts`](shared/forms.ts). The page renders from it and the API validates against

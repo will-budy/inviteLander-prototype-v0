@@ -2,7 +2,14 @@
    shapes and the error names the tower must handle (not_in_channel, channel_not_found, ratelimited). */
 type Json = Record<string, any>
 export type FakeMessage = { channel: string; channelName: string; ts: string; text: string; blocks: unknown[]; updated?: boolean }
-export function fakeSlack() {
+import { readFileSync } from "node:fs"
+const SCOPES: Record<string, string[]> = Object.fromEntries((JSON.parse(readFileSync(new URL("../../docs/slack/index/methods.json", import.meta.url), "utf8")).methods as { method: string; botScopes: string[] }[]).map((m) => [m.method, m.botScopes]))
+export function fakeSlack(opts: {
+    /** Scopes the token lacks: methods needing only these answer missing_scope, like a restricted app. */
+    missingScopes?: string[]
+    inject?: (method: string, n: number) => Response | undefined
+} = {}) {
+    let calls = 0
     const channels = [
         { id: "C01LEADS", name: "leads", is_private: false, is_member: true, num_members: 12 },
         { id: "C02SENIOR", name: "senior-living-leads", is_private: false, is_member: false, num_members: 5 },
@@ -21,7 +28,11 @@ export function fakeSlack() {
     const handler = async (url: string, init: RequestInit = {}): Promise<Response> => {
         const u = new URL(url), method = u.pathname.replace("/api/", ""), verb = String(init.method ?? "GET")
         const auth = (init.headers as Record<string, string> | undefined)?.Authorization
+        calls++
+        const injected = opts.inject?.(method, calls); if (injected) return injected
         if (!auth?.startsWith("Bearer ")) return fail("not_authed")
+        const need = SCOPES[method] ?? []
+        if (opts.missingScopes?.length && need.length && need.every((s) => opts.missingScopes!.includes(s))) return j(200, { ok: false, error: "missing_scope", needed: need.join(",") })
         if (auth === "Bearer xoxb-invalid") return fail("invalid_auth")
         const args: Json = verb === "GET" ? Object.fromEntries(u.searchParams) : init.body ? JSON.parse(String(init.body)) : {}
         const ch = () => channels.find((c) => c.id === args.channel || c.name === String(args.channel ?? "").replace(/^#/, ""))
@@ -38,6 +49,7 @@ export function fakeSlack() {
                 messages.unshift(m); return j(200, { ok: true, channel: c.id, ts: m.ts, message: { text: m.text } })
             }
             case "chat.update": { const m = messages.find((x) => x.channel === args.channel && x.ts === args.ts); if (!m) return fail("message_not_found"); Object.assign(m, { text: String(args.text ?? m.text), blocks: (args.blocks as unknown[]) ?? m.blocks, updated: true }); return j(200, { ok: true, channel: m.channel, ts: m.ts }) }
+            case "chat.delete": { const i = messages.findIndex((x) => x.channel === args.channel && x.ts === args.ts); if (i < 0) return fail("message_not_found"); messages.splice(i, 1); return j(200, { ok: true, channel: args.channel, ts: args.ts }) }
             case "chat.postEphemeral": ephemerals.unshift({ channel: String(args.channel), user: String(args.user), text: String(args.text) }); return j(200, { ok: true, message_ts: `${ts++}.000200` })
             case "chat.getPermalink": return j(200, { ok: true, permalink: `https://demo.slack.com/archives/${args.channel}/p${String(args.message_ts).replace(".", "")}` })
             case "users.info": { const x = users[String(args.user)]; return x ? j(200, { ok: true, user: x }) : fail("user_not_found") }

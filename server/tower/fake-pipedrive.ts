@@ -2,7 +2,14 @@
    runs against it unchanged (demo mode, tests). It only knows documented endpoints; anything else is a 404 so a wrong
    call fails loudly. Response shapes follow docs/pipedrive/index/endpoints.json. */
 type Json = Record<string, any>
-export function fakePipedrive(opts: { domain?: string; latency?: number } = {}) {
+export function fakePipedrive(opts: {
+    domain?: string; latency?: number
+    /** "read-only": every write returns 403, like a token without write scopes. */
+    restrict?: "read-only"
+    /** Failure injection: return a Response to short-circuit a call (n = 1-based call count). */
+    inject?: (method: string, path: string, n: number) => Response | undefined
+} = {}) {
+    let calls = 0
     const db = {
         users: [
             { id: 1, name: "Will Olson", email: "will@budy.bot", active_flag: true },
@@ -29,12 +36,18 @@ export function fakePipedrive(opts: { domain?: string; latency?: number } = {}) 
         if (opts.latency) await new Promise((r) => setTimeout(r, opts.latency))
         const u = new URL(url), method = String(init.method ?? "GET"), path = u.pathname, q = u.searchParams
         const headers = (init.headers ?? {}) as Record<string, string>
+        calls++
+        const injected = opts.inject?.(method, path, calls); if (injected) return injected
         if (!headers["x-api-token"] || headers["x-api-token"] === "bad-token") return err(401, "unauthorized access")
+        if (opts.restrict === "read-only" && method !== "GET") return err(403, "You do not have permission to perform this action")
         const body: Json = init.body ? JSON.parse(String(init.body)) : {}
         let m: RegExpMatchArray | null
 
         if (method === "GET" && path === "/api/v1/users/me") return ok({ ...db.users[0], company_id: 1, company_name: "Demo Co", company_domain: opts.domain ?? "demo" })
         if (method === "GET" && path === "/api/v1/users") return ok(db.users)
+        if (method === "GET" && path === "/api/v1/permissionSets") return opts.restrict ? err(403, "admin scope required") : ok([{ id: "p1", name: "Admin" }])
+        if (path === "/api/v1/webhooks" && method === "GET") return ok([])
+        if (path === "/api/v1/webhooks" && method === "POST") return ok({ id: 1, ...body }, undefined, 201)
         if (path === "/api/v1/leadLabels") {
             if (method === "GET") return ok(db.labels)
             if (method === "POST") {
@@ -59,6 +72,11 @@ export function fakePipedrive(opts: { domain?: string; latency?: number } = {}) 
             const ids = (q.get("ids") ?? "").split(",").filter(Boolean).map(Number)
             return ok(db.persons.filter((p) => !ids.length || ids.includes(p.id)), { next_cursor: null })
         }
+        if ((m = path.match(/^\/api\/v2\/persons\/(\d+)$/)) && method === "DELETE") {
+            const i = db.persons.findIndex((x) => x.id === Number(m![1])); if (i < 0) return err(404, "not found")
+            db.persons.splice(i, 1); return ok({ id: Number(m[1]) })
+        }
+        if ((m = path.match(/^\/api\/v2\/deals\/(\d+)$/)) && method === "DELETE") return ok({ id: Number(m[1]) })
         if ((m = path.match(/^\/api\/v2\/persons\/(\d+)$/)) && method === "PATCH") {
             const p = db.persons.find((x) => x.id === Number(m![1])); if (!p) return err(404, "not found")
             Object.assign(p, body, { update_time: now() }); return ok(p)

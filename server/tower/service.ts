@@ -12,6 +12,7 @@ import { buildMessage, defaultTemplates, fromInvite, fromRow, sampleData, withOu
 import { ACTIONS, PipedriveClient, PipedriveError, actionCatalog, fieldSpecs, listRequests, listUsers, runAction, runSetup, type ActionKey, type Mapping, type PdUser, type RequestRow } from "./pipedrive.ts"
 import { SlackClient, SlackError, postWithRecovery, type SlackChannel } from "./slack.ts"
 import { SocketRunner, type SocketStatus } from "./socket.ts"
+import { CallRecorder } from "../validation/recorder.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string }
 export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData }
@@ -25,9 +26,13 @@ const id = () => crypto.randomUUID().slice(0, 8)
 
 export class Tower {
     s: Persisted = { templates: defaultTemplates(), rules: [], deliveries: [], forwardSubmissions: false, remember: false }
-    pd?: PipedriveClient; pdDemo?: ReturnType<typeof fakePipedrive>; pdMe?: { name: string; email: string; company?: string }
+    pd?: PipedriveClient; pdDemo?: ReturnType<typeof fakePipedrive>; pdMe?: { id?: number; name: string; email: string; company?: string }
     slack?: SlackClient; slackDemo?: ReturnType<typeof fakeSlack>; slackInfo?: { team: string; bot: string }; socket?: SocketRunner; socketStatus: SocketStatus = "off"
     private users: PdUser[] = []
+    /** Every Pipedrive/Slack call made through the tower (and the validation suite) is recorded here. */
+    recorder = new CallRecorder()
+    envTag: "sandbox" | "production" = "production"
+    socketLog: { at: string; event: string }[] = []
 
     constructor(private o: { store: Store; file?: string; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
         if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
@@ -39,22 +44,27 @@ export class Tower {
         mkdirSync(dirname(this.o.file), { recursive: true }); writeFileSync(this.o.file, JSON.stringify(out, null, 1), { mode: 0o600 })
     }
     private fx(): typeof fetch { return this.o.fetchImpl ?? fetch }
+    fetchImpl(): typeof fetch { return this.fx() }
+    get stateFile() { return this.o.file }
+    appToken() { return this.s.slack?.appToken }
+    clicks = 0
 
     /* ---------- Pipedrive ---------- */
-    async connectPipedrive(a: { demo?: boolean; companyDomain?: string; apiToken?: string; remember?: boolean; forward?: boolean }) {
+    async connectPipedrive(a: { demo?: boolean; companyDomain?: string; apiToken?: string; remember?: boolean; forward?: boolean; env?: "sandbox" | "production" }) {
         let client: PipedriveClient
-        if (a.demo) { this.pdDemo = fakePipedrive(); client = new PipedriveClient({ companyDomain: "demo", apiToken: "demo-token" }, this.pdDemo.fetch) }
+        if (a.demo) { this.pdDemo = fakePipedrive(); client = new PipedriveClient({ companyDomain: "demo", apiToken: "demo-token" }, this.recorder.wrap(this.pdDemo.fetch, "pipedrive")) }
         else {
             const domain = String(a.companyDomain ?? "").trim().replace(/^https?:\/\//, "").replace(/\.pipedrive\.com.*$/, "")
             if (!/^[a-z0-9-]{1,63}$/i.test(domain)) throw new Error("Company domain looks wrong. Use the part before .pipedrive.com (e.g. acme).")
             if (!a.apiToken?.trim()) throw new Error("API token is required.")
-            this.pdDemo = undefined; client = new PipedriveClient({ companyDomain: domain, apiToken: a.apiToken.trim() }, this.fx())
+            this.pdDemo = undefined; client = new PipedriveClient({ companyDomain: domain, apiToken: a.apiToken.trim() }, this.recorder.wrap(this.fx(), "pipedrive"))
         }
-        const me = (await client.call<{ name: string; email: string; company_name?: string }>("GET", "/api/v1/users/me")).data // proves token + domain
-        this.pd = client; this.pdMe = { name: me.name, email: me.email, company: me.company_name }
+        const me = (await client.call<{ id?: number; name: string; email: string; company_name?: string }>("GET", "/api/v1/users/me")).data // proves token + domain
+        this.pd = client; this.pdMe = { id: me.id, name: me.name, email: me.email, company: me.company_name }
+        this.envTag = a.demo ? "sandbox" : a.env === "sandbox" ? "sandbox" : "production"
         this.s.pd = { companyDomain: client.creds.companyDomain, apiToken: client.creds.apiToken, demo: !!a.demo }
         this.s.remember = !!a.remember; this.s.forwardSubmissions = a.demo ? true : !!a.forward
-        this.users = await listUsers(client)
+        this.users = await listUsers(client); this.syncAllowedKeys()
         if (a.demo) { await this.setup(); await this.seedDemo() } else if (this.s.mapping) { /* reuse saved mapping */ }
         this.save()
         return this.pdView()
@@ -62,8 +72,12 @@ export class Tower {
     disconnectPipedrive() { this.pd = undefined; this.pdDemo = undefined; this.pdMe = undefined; delete this.s.pd; this.save() }
     async setup() {
         if (!this.pd) throw new Error("Connect Pipedrive first.")
-        const r = await runSetup(this.pd); this.s.mapping = r.mapping; this.save(); return r.created
+        const r = await runSetup(this.pd); this.s.mapping = r.mapping; this.syncAllowedKeys(); this.save(); return r.created
     }
+    /** Custom-field keys are account-specific, so the docs verdict must not flag them as undocumented body fields. */
+    syncAllowedKeys() { this.recorder.allowExtraKeys = new Set(Object.values(this.s.mapping?.fieldKeys ?? {})) }
+    pdLive() { return !!this.pd && !this.pdDemo }
+    slackLive() { return !!this.slack && !this.slackDemo }
     private async seedDemo() {
         const crm = this.dynamicCrm(undefined as never), at = new Date().toISOString()
         const mk = (key: string, set: string, answers: Record<string, unknown>, extra: Partial<InviteRequest> = {}): InviteRequest => ({ id: crypto.randomUUID(), key, verified: !key.startsWith("email:"), createdAt: at, updatedAt: at, source: { questionSet: set }, answers: answers as never, ...extra })
@@ -117,11 +131,11 @@ export class Tower {
     /* ---------- Slack ---------- */
     async connectSlack(a: { demo?: boolean; botToken?: string; appToken?: string; remember?: boolean }) {
         let c: SlackClient
-        if (a.demo) { this.slackDemo = fakeSlack(); c = new SlackClient("xoxb-demo", this.slackDemo.fetch) }
+        if (a.demo) { this.slackDemo = fakeSlack(); c = new SlackClient("xoxb-demo", this.recorder.wrap(this.slackDemo.fetch, "slack")) }
         else {
             if (!a.botToken?.startsWith("xoxb-")) throw new Error("Bot token should start with xoxb-.")
             if (a.appToken && !a.appToken.startsWith("xapp-")) throw new Error("App-level token should start with xapp-.")
-            this.slackDemo = undefined; c = new SlackClient(a.botToken.trim(), this.fx())
+            this.slackDemo = undefined; c = new SlackClient(a.botToken.trim(), this.recorder.wrap(this.fx(), "slack"))
         }
         const t = await c.authTest()
         this.slack = c; this.slackInfo = { team: t.team, bot: t.user }
@@ -133,7 +147,7 @@ export class Tower {
     }
     private async startSocket() {
         const app = this.s.slack?.appToken; if (!app) return
-        this.socket = new SocketRunner({ appToken: app, fetchImpl: this.fx(), WebSocketImpl: this.o.WebSocketImpl, onInteractive: (p) => this.interactive(p), onStatus: (st) => { this.socketStatus = st } })
+        this.socket = new SocketRunner({ appToken: app, fetchImpl: this.recorder.wrap(this.fx(), "slack"), WebSocketImpl: this.o.WebSocketImpl, onInteractive: (p) => this.interactive(p), onStatus: (st) => { this.socketStatus = st; this.socketLog.unshift({ at: new Date().toISOString(), event: String(st) }); this.socketLog.length = Math.min(this.socketLog.length, 50) } })
         await this.socket.start()
     }
     disconnectSlack() { this.socket?.stop(); this.socket = undefined; this.slack = undefined; this.slackDemo = undefined; this.slackInfo = undefined; delete this.s.slack; this.save() }
@@ -198,6 +212,7 @@ export class Tower {
 
     /** Slack block_actions payload (from Socket Mode). Claim = set the Pipedrive owner to the user with the clicker's email. */
     async interactive(p: any) {
+        if (p?.type === "block_actions") this.clicks++
         if (p?.type !== "block_actions" || !this.slack) return
         const a = p.actions?.[0]; if (!a || !["tower_claim", "tower_archive"].includes(a.action_id)) return
         const channel: string = p.channel?.id, ts: string = p.message?.ts, user: string = p.user?.id
@@ -234,8 +249,8 @@ export class Tower {
     }
 
     /* ---------- views (never include secrets) ---------- */
-    pdView() { return { connected: !!this.pd, demo: !!this.pdDemo, domain: this.pd?.creds.companyDomain, user: this.pdMe, mapping: this.s.mapping ? { labels: Object.keys(this.s.mapping.labelIds).length, fields: Object.keys(this.s.mapping.fieldKeys).length, setupAt: this.s.mapping.setupAt } : null, forwardSubmissions: this.s.forwardSubmissions, meter: this.pd?.meter, remembered: this.s.remember && !!this.s.pd } }
-    slackView() { return { connected: !!this.slack, demo: !!this.slackDemo, team: this.slackInfo?.team, bot: this.slackInfo?.bot, buttons: this.socketStatus, buttonsConfigured: !!this.s.slack?.appToken || !!this.slackDemo, socketError: this.socket?.lastError || undefined, rules: this.s.rules, templates: this.s.templates, activeRules: this.s.rules.filter((r) => r.enabled).length } }
+    pdView() { return { connected: !!this.pd, demo: !!this.pdDemo, env: this.envTag, live: this.pdLive(), domain: this.pd?.creds.companyDomain, user: this.pdMe, mapping: this.s.mapping ? { labels: Object.keys(this.s.mapping.labelIds).length, fields: Object.keys(this.s.mapping.fieldKeys).length, setupAt: this.s.mapping.setupAt } : null, forwardSubmissions: this.s.forwardSubmissions, meter: this.pd?.meter, remembered: this.s.remember && !!this.s.pd } }
+    slackView() { return { connected: !!this.slack, demo: !!this.slackDemo, live: this.slackLive(), team: this.slackInfo?.team, bot: this.slackInfo?.bot, buttons: this.socketStatus, buttonsConfigured: !!this.s.slack?.appToken || !!this.slackDemo, socketError: this.socket?.lastError || undefined, rules: this.s.rules, templates: this.s.templates, activeRules: this.s.rules.filter((r) => r.enabled).length } }
     view() { return { pipedrive: this.pdView(), slack: this.slackView(), fieldSpecs: fieldSpecs().length } }
 
     /** Re-connect from a remembered local file at startup (real credentials only). */
