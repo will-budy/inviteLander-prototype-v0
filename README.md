@@ -10,6 +10,8 @@ version, and see exactly what Twilio, Pipedrive and Slack *would* receive.
 > APIs and unit-tested against a recording `fetch`, but have **never run against a live account**.
 > See [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
+> **New here?** Step-by-step launch and test: [docs/LAUNCH-AND-TEST.md](docs/LAUNCH-AND-TEST.md). After running the validation suite, complete [docs/AUDIT-CHECKLIST.md](docs/AUDIT-CHECKLIST.md). Agents: see [AGENTS.md](AGENTS.md).
+
 ## Run it locally
 
 Needs Node 22+.
