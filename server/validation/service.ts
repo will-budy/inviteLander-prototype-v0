@@ -8,7 +8,7 @@ import { PipedriveClient, PipedriveError } from "../tower/pipedrive.ts"
 import type { Tower } from "../tower/service.ts"
 import { maskPII, redact, type CallRecord } from "./recorder.ts"
 import { callsToCurl, toJson, toMarkdown } from "./report.ts"
-import { CHECKS, STAGES, checkMeta, executeRun, type Ref, type RunRecord, type Status, type Tier } from "./suite.ts"
+import { CHECKS, STAGES, checkMeta, executeRun, liveStage, type Ref, type RunRecord, type Status, type Tier } from "./suite.ts"
 
 export const ASSUMPTIONS: { id: string; text: string; source: string; checks: string[]; liveOnly?: boolean }[] = [
     { id: "A1", text: "API token + company domain authenticate against GET /users/me", source: "pipedrive-api-core", checks: ["pd.auth"] },
@@ -79,7 +79,7 @@ export class ValidationService {
         const domain = this.t.pd.creds.companyDomain
         if (o.confirm?.domain?.trim().toLowerCase() !== domain.toLowerCase()) throw new Error(`Type the company domain "${domain}" to confirm that this run writes marker records to that account.`)
         if (this.t.envTag === "production" && !o.confirm?.production) throw new Error("This account is tagged production. Confirm again, or reconnect it tagged sandbox. Marker records are cleaned up, but setup stages create labels and custom fields.")
-        const stages = o.stages ?? STAGES.map((s) => s.n).filter((n) => n < 8)
+        const stages = o.stages ?? STAGES.map((s) => s.n).filter(liveStage)
         const est = CHECKS.filter((c) => stages.includes(c.stage) && (!o.checks || o.checks.includes(c.id)) && c.only !== "offline").reduce((a, c) => a + (c.tokens ?? 0), 0)
         const left = this.t.pd.meter.dailyLeft
         if (left != null && est > left * 0.1) throw new Error(`Estimated ${est} tokens is more than 10% of today's remaining budget (${left}). Run fewer stages or wait for the reset.`)

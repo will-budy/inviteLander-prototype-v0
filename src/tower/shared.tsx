@@ -8,7 +8,7 @@ export type SlackView = { connected: boolean; demo: boolean; team?: string; bot?
 export type TowerState = { pipedrive: PdView; slack: SlackView; fieldSpecs: number }
 export type Row = { id: string; title: string; track: string; unverified: boolean; ownerId: number | null; ownerName: string; labels: string[]; createdAt: string; updatedAt: string; archived: boolean; url: string; person: { id: number | null; name: string; email: string; phone: string }; answers: Record<string, string>; answerSource: string }
 export type ActionDef = { key: string; label: string; method: string; path: string; danger?: boolean; needs?: string; tokens: number; scopes: string[] }
-export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string }
+export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; purpose?: string; recipient?: string; note?: string; threadTs?: string; mention?: string }
 
 export const t = (path: string, body?: unknown) => api<any>("/tower" + path, body)
 export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))

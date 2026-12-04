@@ -12,6 +12,7 @@ export function fakePipedrive(opts: {
 } = {}) {
     let calls = 0
     const db = {
+        webhooks: [] as Record<string, any>[],
         users: [
             { id: 1, name: "Will Olson", email: "will@budy.bot", active_flag: true },
             { id: 2, name: "Jae Park", email: "jae@budy.bot", active_flag: true },
@@ -56,8 +57,10 @@ export function fakePipedrive(opts: {
         if (method === "GET" && path === "/api/v1/users/me") return ok({ ...db.users[0], company_id: 1, company_name: "Demo Co", company_domain: opts.domain ?? "demo" })
         if (method === "GET" && path === "/api/v1/users") return ok(db.users)
         if (method === "GET" && path === "/api/v1/permissionSets") return opts.restrict ? err(403, "admin scope required") : ok([{ id: "p1", name: "Admin" }])
-        if (path === "/api/v1/webhooks" && method === "GET") return ok([])
-        if (path === "/api/v1/webhooks" && method === "POST") return ok({ id: 1, ...body }, undefined, 201)
+        if (path === "/api/v1/webhooks" && method === "GET") return ok(db.webhooks.map(({ http_auth_password, ...w }) => w))
+        if (path === "/api/v1/webhooks" && method === "POST") { const w = { id: db.webhooks.length + 1, ...body }; db.webhooks.push(w); return ok({ ...w }, undefined, 201) }
+        const wh = /^\/api\/v1\/webhooks\/(\d+)$/.exec(path)
+        if (wh && method === "DELETE") { db.webhooks = db.webhooks.filter((w) => w.id !== Number(wh[1])); return ok({ id: Number(wh[1]) }) }
         if (path === "/api/v1/leadLabels") {
             if (method === "GET") return ok(db.labels)
             if (method === "POST") {

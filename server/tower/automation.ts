@@ -2,25 +2,30 @@
    threads, stale-unclaimed-lead reminders with escalation, a digest, and Pipedrive-side events (polling first,
    webhook receiver as the second transport) with echo suppression. Pure helpers are exported for tests. */
 import { timingSafeEqual } from "node:crypto"
-import type { Tower, Delivery } from "./service.ts"
-import { buildMessage, esc, withOutcome, type NotifyData, type Template } from "./messages.ts"
+import { z } from "zod"
+import type { Tower, Delivery, Rule } from "./service.ts"
+import { buildMessage, esc, fromRow, sampleData, withOutcome, type NotifyData, type Template } from "./messages.ts"
 import { PipedriveError, listRequests, listUsers, type RequestRow } from "./pipedrive.ts"
 import { SlackError, postWithRecovery, type SlackUser } from "./slack.ts"
 import { WebhookError, parseWebhookEvent, type WebhookEvent } from "./webhook.ts"
 
 /* ---------- settings ---------- */
-export type Routing = { here: "none" | "here" | "channel"; mentionOwner: boolean; dmOwner: boolean; fallback: "channel" | "skip"; ownerChannels: Record<string, string> }
+export type Quiet = { start: number; end: number }   // team time zone, hours; wraps midnight when start > end
+export type Routing = { here: "none" | "here" | "channel"; mentionOwner: boolean; dmOwner: boolean; fallback: "channel" | "skip"; ownerChannels: Record<string, string>; quiet?: Quiet }
 export const defaultRouting = (): Routing => ({ here: "here", mentionOwner: true, dmOwner: true, fallback: "channel", ownerChannels: {} })
 export type RepeatPolicy = "ignore" | "message" | "thread"
 export type ReminderStep = { afterMin: number; action: "thread" | "dm" | "escalate" }
 export type Hours = { tz: string; start: number; end: number; days: number[] }
-export type PdEventRule = { id: string; name: string; enabled: boolean; kinds: string[]; channel: string; channelName: string; mentionOwner: boolean; dmOwner: boolean; thread: boolean }
+export type PdEventRule = { id: string; name: string; enabled: boolean; kinds: string[]; channel: string; channelName: string; mentionOwner: boolean; dmOwner: boolean; thread: boolean; scope?: "ours" | "all" }
 export type AutoState = {
     people: Record<string, { slackId?: string; via: "email" | "override" | "none"; email?: string; error?: string; at?: string }>
     reminders: { enabled: boolean; businessOnly: boolean; steps: ReminderStep[]; hours: Hours; escalation: { target: string }; snoozeMin: number; tickMin: number }
     digest: { enabled: boolean; hour: number; days: number[]; channel: string; channelName: string }
     events: { poll: { enabled: boolean; intervalMin: number }; rules: PdEventRule[]; webhook: { enabled: boolean; user?: string; password?: string; url?: string; ids: number[] } }
-    remind: Record<string, { sent: number[]; snoozeUntil?: string; stopped?: string }>
+    limits: { dmPerDay: number }   // 0 = unlimited; per recipient per local day
+    queue: { slackId: string; headline: string; data: NotifyData; at: string; quiet: Quiet }[]   // DMs held for quiet hours
+    poll?: { since?: string; dealsSince?: string; snap: Record<string, { ownerId: number | null; labels: string; archived: boolean; title: string }>; dealSnap: Record<string, { stage: unknown; status: unknown; owner: unknown }> }
+    remind: Record<string, { sent: number[]; tries?: Record<string, number>; snoozeUntil?: string; stopped?: string }>
     claims: Record<string, { by: string; at: string }>
     lastDigestDay?: string
 }
@@ -30,25 +35,44 @@ export const defaultAuto = (): AutoState => ({
     reminders: { enabled: false, businessOnly: true, steps: [{ afterMin: 30, action: "thread" }, { afterMin: 120, action: "dm" }, { afterMin: 1440, action: "escalate" }], hours: { tz: "America/Los_Angeles", start: 9, end: 18, days: [1, 2, 3, 4, 5] }, escalation: { target: "el-jefe" }, snoozeMin: 120, tickMin: 5 },
     digest: { enabled: false, hour: 9, days: [1, 2, 3, 4, 5], channel: "", channelName: "" },
     events: { poll: { enabled: false, intervalMin: 5 }, rules: [], webhook: { enabled: false, ids: [] } },
-    remind: {}, claims: {},
+    remind: {}, claims: {}, limits: { dmPerDay: 0 }, queue: [],
 })
 
 /* ---------- time ---------- */
 const DOW: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+const FMT = new Map<string, Intl.DateTimeFormat>()
+const fmt = (tz: string) => { let f = FMT.get(tz); if (!f) { f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }); FMT.set(tz, f) } return f }
+export const validTz = (tz: string) => { try { fmt(tz); return true } catch { return false } }
 export function localParts(ms: number, tz: string) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
-    return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, minute: Number(p.minute), dow: DOW[p.weekday!] ?? 0 }
+    const p = Object.fromEntries(fmt(tz).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+    return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, minute: Number(p.minute), dow: DOW[p.weekday!] ?? 0, y: Number(p.year), mo: Number(p.month), d: Number(p.day) }
 }
+/** Wall-clock time in `tz` expressed as if it were UTC (so day arithmetic is plain integer math). */
+const wall = (ms: number, tz: string) => { const l = localParts(ms, tz); return Date.UTC(l.y, l.mo - 1, l.d, l.hour, l.minute) }
 export const inBusinessHours = (ms: number, h: Hours) => { const l = localParts(ms, h.tz); return h.days.includes(l.dow) && l.hour >= h.start && l.hour < h.end }
-/** Minutes inside business hours between two instants (5-minute resolution, capped at 21 days). */
+export const inQuiet = (ms: number, tz: string, q: Quiet) => { const hr = localParts(ms, tz).hour; return q.start <= q.end ? hr >= q.start && hr < q.end : hr >= q.start || hr < q.end }
+/** Minutes inside business hours between two instants (capped at 31 days). Day arithmetic on wall-clock time: a DST change inside the span shifts the result by at most an hour. */
 export function businessMinutes(fromMs: number, toMs: number, h: Hours): number {
-    const STEP = 5 * 60_000; let n = 0; const end = Math.min(toMs, fromMs + 21 * 86_400_000)
-    for (let t = fromMs; t < end; t += STEP) if (inBusinessHours(t, h)) n += Math.min(5, (end - t) / 60_000)
+    if (toMs <= fromMs) return 0
+    const wf = wall(fromMs, h.tz), wt = wall(Math.min(toMs, fromMs + 31 * 86_400_000), h.tz), DAY = 86_400_000
+    let n = 0
+    for (let day = Math.floor(wf / DAY) * DAY; day <= wt; day += DAY) {
+        if (!h.days.includes(new Date(day).getUTCDay())) continue
+        const lo = Math.max(wf, day + h.start * 3_600_000), hi = Math.min(wt, day + h.end * 3_600_000)
+        if (hi > lo) n += (hi - lo) / 60_000
+    }
     return Math.round(n)
+}
+/** First instant at which `afterMin` (business or wall) minutes have passed since `fromMs`. */
+export function dueAt(fromMs: number, afterMin: number, h: Hours, businessOnly: boolean): number {
+    if (!businessOnly) return fromMs + afterMin * 60_000
+    let lo = fromMs, hi = fromMs + 31 * 86_400_000
+    for (let i = 0; i < 24 && hi - lo > 30_000; i++) { const mid = (lo + hi) / 2; if (businessMinutes(fromMs, mid, h) >= afterMin) hi = mid; else lo = mid }
+    return Math.round(hi)
 }
 
 /* ---------- routing (pure) ---------- */
-export type Route = { channel: string; mentions: string[]; mentionText: string; dm?: string; notes: string[]; skip?: boolean }
+export type Route = { channel: string; mentions: string[]; mentionText: string; dm?: string; notes: string[]; skip?: boolean; quiet?: Quiet }
 export async function resolveRoute(rule: { channel: string; routing?: Routing }, ownerId: number | undefined, slackIdFor: (pdUserId: number) => Promise<string | undefined>): Promise<Route> {
     const r = rule.routing ?? defaultRouting(), notes: string[] = [], mentions: string[] = []
     if (r.here === "here") mentions.push("<!here>"); else if (r.here === "channel") mentions.push("<!channel>")
@@ -60,15 +84,16 @@ export async function resolveRoute(rule: { channel: string; routing?: Routing },
     } else if (r.mentionOwner || r.dmOwner) notes.push("lead has no owner")
     const wantedOwner = r.mentionOwner || r.dmOwner
     if (wantedOwner && !dm && !mentions.some((m) => m.startsWith("<@")) && r.fallback === "skip") return { channel, mentions, mentionText: "", notes, skip: true }
-    return { channel, mentions, mentionText: mentions.join(" "), dm, notes }
+    return { channel, mentions, mentionText: mentions.join(" "), dm, notes, quiet: r.quiet }
 }
 
 /* ---------- events (normalized) ---------- */
-export type PdEvent = { id: string; source: "poll" | "webhook"; kind: string; entity: "lead" | "deal" | "note"; entityId: string | number; title: string; url?: string; ownerId?: number | null; changes: { field: string; from: unknown; to: unknown }[]; at: string; byUserId?: string | number }
-export function fromWebhook(ev: WebhookEvent, ctx: { domain?: string; isOurs: (d: Record<string, any>) => boolean }): PdEvent | null {
+export type PdEvent = { id: string; source: "poll" | "webhook"; kind: string; entity: "lead" | "deal" | "note"; entityId: string | number; title: string; url?: string; ownerId?: number | null; changes: { field: string; from: unknown; to: unknown }[]; at: string; byUserId?: string | number; ours?: boolean }
+export function fromWebhook(ev: WebhookEvent, ctx: { domain?: string; isOurs: (entity: string, d: Record<string, any>) => boolean }): PdEvent | null {
     const entity = ev.entity as string, d = ev.data ?? {}, prev = ev.previous ?? {}
     if (entity !== "lead" && entity !== "deal" && entity !== "note") return null
-    if (entity === "lead" && !ctx.isOurs({ ...prev, ...d })) return null
+    const ours = ctx.isOurs(entity, { ...prev, ...d })
+    if (entity === "lead" && !ours) return null
     const changes = Object.keys(prev).filter((k) => JSON.stringify(prev[k]) !== JSON.stringify(d[k])).map((k) => ({ field: k, from: prev[k], to: d[k] }))
     const has = (f: string) => changes.some((c) => c.field === f)
     let kind: string | undefined
@@ -78,22 +103,35 @@ export function fromWebhook(ev: WebhookEvent, ctx: { domain?: string; isOurs: (d
     else if (entity === "deal") kind = has("stage_id") ? "deal.stage_changed" : has("status") ? "deal.status_changed" : undefined
     if (!kind) return null
     const url = ctx.domain && entity === "lead" && d.id ? `https://${ctx.domain}.pipedrive.com/leads/inbox/${d.id}` : ctx.domain && entity === "deal" && d.id ? `https://${ctx.domain}.pipedrive.com/deal/${d.id}` : undefined
-    return { id: ev.dedupeKey, source: "webhook", kind, entity, entityId: ev.entityId ?? d.id, title: String(d.title ?? d.content ?? `${entity} ${ev.entityId ?? ""}`).slice(0, 150), url, ownerId: d.owner_id ?? d.user_id ?? null, changes, at: ev.timestamp, byUserId: (ev as any).byUserId }
+    return { id: ev.dedupeKey, source: "webhook", kind, entity, entityId: ev.entityId ?? d.id, title: String(d.title ?? d.content ?? `${entity} ${ev.entityId ?? ""}`).slice(0, 150), url, ownerId: d.owner_id ?? d.user_id ?? null, changes, at: ev.timestamp, byUserId: (ev as any).byUserId, ours }
 }
 
+const OURS_TITLE = /^(Invite request|Senior Living inquiry) ·/
 const KIND_TITLE: Record<string, string> = {
     "lead.created": "New lead in Pipedrive", "lead.owner_changed": "Lead reassigned in Pipedrive", "lead.labels_changed": "Lead labels changed in Pipedrive", "lead.archived": "Lead archived in Pipedrive", "lead.unarchived": "Lead restored in Pipedrive",
     "lead.deleted": "Lead deleted in Pipedrive", "deal.created": "New deal in Pipedrive", "deal.stage_changed": "Deal moved stage", "deal.status_changed": "Deal status changed", "deal.deleted": "Deal deleted", "note.created": "Note added in Pipedrive",
 }
 const age = (min: number) => (min >= 1440 ? `${Math.round(min / 144) / 10} days` : min >= 60 ? `${Math.round(min / 6) / 10} h` : `${min} min`)
 
+/* ---------- settings validation ---------- */
+const bool = z.boolean(), int = (lo: number, hi: number) => z.number().int().min(lo).max(hi)
+const evRule = z.object({ id: z.string().min(1).max(40), name: z.string().max(80), enabled: bool, kinds: z.array(z.enum(EVENT_KINDS)).max(EVENT_KINDS.length), channel: z.string().min(1).max(40), channelName: z.string().max(80), mentionOwner: bool, dmOwner: bool, thread: bool, scope: z.enum(["ours", "all"]).optional() }).strict()
+export const settingsSchema = z.object({
+    reminders: z.object({
+        enabled: bool, businessOnly: bool, snoozeMin: int(5, 10_080), tickMin: int(1, 60),
+        steps: z.array(z.object({ afterMin: int(1, 43_200), action: z.enum(["thread", "dm", "escalate"]) })).min(1).max(10),
+        hours: z.object({ tz: z.string().refine(validTz, "unknown time zone"), start: int(0, 23), end: int(1, 24), days: z.array(int(0, 6)).max(7) }).partial().strict(),
+        escalation: z.object({ target: z.string().min(1).max(100) }).partial().strict(),
+    }).partial().strict(),
+    digest: z.object({ enabled: bool, hour: int(0, 23), days: z.array(int(0, 6)).max(7), channel: z.string().max(40), channelName: z.string().max(80) }).partial().strict(),
+    limits: z.object({ dmPerDay: int(0, 50) }).partial().strict(),
+    events: z.object({ poll: z.object({ enabled: bool, intervalMin: int(1, 1440) }).partial().strict(), rules: z.array(evRule).max(20) }).partial().strict(),
+}).partial().strict()
+
 export class Automation {
     private slackUsers?: { at: number; list: SlackUser[] }
     private recent = new Map<string, Map<string, { until: number; value?: string }>>()
     private seen: string[] = []
-    private snap = new Map<string, { ownerId: number | null; labels: string; archived: boolean; title: string }>()
-    private dealSnap = new Map<string, { stage: unknown; status: unknown; owner: unknown }>()
-    private lastSince?: string
     private lastPoll = 0; private lastRemind = 0
     eventLog: { at: string; kind: string; title: string; source: string; delivered: number; note?: string }[] = []
     constructor(private t: Tower) {}
@@ -135,7 +173,7 @@ export class Automation {
     /* ----- delivery plumbing ----- */
     private async post(o: { channel: string; channelName: string; text: string; blocks: unknown[]; purpose: Delivery["purpose"]; title: string; leadId?: string; thread?: string; recipient?: string; data?: NotifyData; templateId?: string; mention?: string; note?: string }): Promise<Delivery> {
         const d: Delivery = { id: crypto.randomUUID().slice(0, 8), at: new Date(this.now()).toISOString(), kind: "message", purpose: o.purpose, channel: o.channel, channelName: o.channelName, leadId: o.leadId, title: o.title, status: "failed", attempts: 1, templateId: o.templateId, data: o.data, mention: o.mention, recipient: o.recipient, threadTs: o.thread, note: o.note }
-        if (!o.data) d.blocks = o.blocks
+        if (!o.data) { d.blocks = o.blocks; d.text = o.text }
         try {
             if (!this.t.slack) throw new Error("Slack is not connected")
             const r = await postWithRecovery(this.t.slack, o.channel, o.text, o.blocks, undefined, o.thread ? { thread_ts: o.thread } : {})
@@ -147,9 +185,30 @@ export class Automation {
     channelMessage(leadId: string | undefined, channel?: string) { return leadId ? this.t.s.deliveries.find((d) => d.leadId === leadId && d.purpose === "channel" && d.status === "sent" && d.ts && (!channel || d.channel === channel)) : undefined }
 
     async route(rule: { channel: string; routing?: Routing }, data: NotifyData) { return resolveRoute(rule, data.ownerId, (id) => this.slackIdFor(id)) }
-    async dm(slackId: string, data: NotifyData, headline = "New lead assigned to you"): Promise<Delivery> {
+    /** Owner DM. Held in a queue during quiet hours and skipped past the per-recipient daily cap; returns undefined in both cases. */
+    async dm(slackId: string, data: NotifyData, headline = "New lead assigned to you", quiet?: Quiet): Promise<Delivery | undefined> {
+        if (quiet && inQuiet(this.now(), this.a.reminders.hours.tz, quiet)) { this.a.queue.push({ slackId, headline, data, at: new Date(this.now()).toISOString(), quiet }); this.t.save(); return undefined }
+        if (this.overCap(slackId)) { this.skipNote(`DM to ${this.nameOf(slackId)} skipped: daily cap of ${this.a.limits.dmPerDay} reached`, data.title, data.leadId); return undefined }
+        return this.sendDm(slackId, data, headline)
+    }
+    private async sendDm(slackId: string, data: NotifyData, headline: string) {
         const m = buildMessage(this.t.dmTemplate(headline), data)
         return this.post({ channel: slackId, channelName: `DM · ${this.nameOf(slackId)}`, text: m.text, blocks: m.blocks, purpose: "dm", title: data.title, leadId: data.leadId, recipient: slackId, data, templateId: "dm" })
+    }
+    overCap(slackId: string) {
+        const cap = this.a.limits.dmPerDay; if (!cap) return false
+        const today = localParts(this.now(), this.a.reminders.hours.tz).date
+        return this.t.s.deliveries.filter((d) => d.recipient === slackId && d.status === "sent" && localParts(Date.parse(d.at), this.a.reminders.hours.tz).date === today).length >= cap
+    }
+    /** A failed "delivery" row that explains why something was deliberately not sent. */
+    private skipNote(note: string, title: string, leadId?: string) {
+        this.t.s.deliveries.unshift({ id: crypto.randomUUID().slice(0, 8), at: new Date(this.now()).toISOString(), kind: "action", channel: "", channelName: "(not sent)", leadId, title, status: "failed", attempts: 0, error: note, purpose: "dm" })
+        this.t.s.deliveries = this.t.s.deliveries.slice(0, 300); this.t.save()
+    }
+    async flushQueue() {
+        const q = this.a.queue, keep: typeof q = []
+        for (const x of q) { if (inQuiet(this.now(), this.a.reminders.hours.tz, x.quiet)) keep.push(x); else if (!this.overCap(x.slackId)) await this.sendDm(x.slackId, x.data, x.headline) }
+        this.a.queue = keep; this.t.save()
     }
     private nameOf(slackId: string) { const p = Object.entries(this.a.people).find(([, v]) => v.slackId === slackId); return this.t.users.find((u) => String(u.id) === p?.[0])?.name ?? slackId }
 
@@ -191,7 +250,9 @@ export class Automation {
         const r = this.a.reminders, out: Delivery[] = []
         if ((!r.enabled && !force) || !this.t.slack || !this.t.pd) return out
         const now = this.now(); this.lastRemind = now
-        for (const d of this.t.s.deliveries.filter((x) => x.purpose === "channel" && x.status === "sent" && x.ts && x.leadId && x.leadId !== "sample")) {
+        const seen = new Set<string>()   // one reminder stream per lead, anchored on its first channel post
+        for (const d of [...this.t.s.deliveries].reverse().filter((x) => x.purpose === "channel" && x.status === "sent" && x.ts && x.leadId && x.leadId !== "sample")) {
+            if (seen.has(d.leadId!)) continue; seen.add(d.leadId!)
             const st = (this.a.remind[d.leadId!] ??= { sent: [] })
             if (st.stopped || (st.snoozeUntil && Date.parse(st.snoozeUntil) > now)) continue
             const mins = r.businessOnly ? businessMinutes(Date.parse(d.at), now, r.hours) : Math.round((now - Date.parse(d.at)) / 60_000)
@@ -199,8 +260,9 @@ export class Automation {
             if (!due.length) continue
             let lead: any; try { lead = (await this.t.pd.call<any>("GET", `/api/v1/leads/${d.leadId}`)).data } catch (e) { if (e instanceof PipedriveError && e.status === 404) { st.stopped = "deleted"; continue } continue }
             const why = this.isClaimed(d.leadId!, lead); if (why) { st.stopped = why; continue }
-            const stepIdx = due.at(-1)!; st.sent.push(...due)
-            out.push(...(await this.runStep(d, stepIdx, mins)))
+            const stepIdx = due.at(-1)!, res = await this.runStep(d, stepIdx, mins); out.push(...res)
+            if (res.length && res.every((x) => x.status === "sent")) st.sent.push(...due)
+            else { const tries = (st.tries ??= {}), k = String(stepIdx); tries[k] = (tries[k] ?? 0) + 1; if (tries[k]! >= 3) st.sent.push(...due) }   // a failed send is retried next tick, three times
         }
         this.t.save(); return out
     }
@@ -219,9 +281,9 @@ export class Automation {
             }
             const text = `${mention}${step.action === "escalate" ? "Escalation: " : "Reminder: "}${parent.title} is still unclaimed`.replace(/[<>]/g, (c) => c)
             out.push(await this.post({ channel: parent.channel, channelName: parent.channelName, text, blocks: [{ type: "section", text: { type: "mrkdwn", text: `${mention}${step.action === "escalate" ? "🚨 *Escalation* · " : ""}${head}${extra}` } }, actions], purpose: "reminder", title: `${step.action} · ${parent.title}`, leadId: lead, thread: parent.ts, note: `step ${i + 1}` }))
-        } else if (owner) {
+        } else if (owner && !this.overCap(owner)) {
             out.push(await this.post({ channel: owner, channelName: `DM · ${this.nameOf(owner)}`, text: `Still unclaimed: ${parent.title}`, blocks: [{ type: "section", text: { type: "mrkdwn", text: head } }, actions], purpose: "reminder", title: `dm · ${parent.title}`, leadId: lead, recipient: owner, note: `step ${i + 1}` }))
-        } else out.push(await this.post({ channel: parent.channel, channelName: parent.channelName, text: `Reminder: ${parent.title} is still unclaimed (owner has no Slack match)`, blocks: [{ type: "section", text: { type: "mrkdwn", text: `${head}\n_The owner has no matching Slack user, so this went to the thread instead of a DM._` } }, actions], purpose: "reminder", title: `dm→thread · ${parent.title}`, leadId: lead, thread: parent.ts, note: `step ${i + 1}` }))
+        } else out.push(await this.post({ channel: parent.channel, channelName: parent.channelName, text: `Reminder: ${parent.title} is still unclaimed (owner has no Slack match)`, blocks: [{ type: "section", text: { type: "mrkdwn", text: `${head}\n_No DM was sent (the owner has no matching Slack user, or has reached the daily DM cap), so this went to the thread._` } }, actions], purpose: "reminder", title: `dm→thread · ${parent.title}`, leadId: lead, thread: parent.ts, note: `step ${i + 1}` }))
         return out
     }
 
@@ -243,6 +305,8 @@ export class Automation {
         const blocks: unknown[] = [{ type: "header", text: { type: "plain_text", text: "Leads digest" } }, { type: "section", fields: [{ type: "mrkdwn", text: `*Open*\n${open.length} (${byTrack(open)})` }, { type: "mrkdwn", text: `*Unclaimed*\n${unclaimed.length} (${byTrack(unclaimed)})` }] }]
         if (unclaimed.length) blocks.push({ type: "section", text: { type: "mrkdwn", text: `*Oldest unclaimed*\n${unclaimed.slice(0, 10).map(line).join("\n")}${unclaimed.length > 10 ? `\n…and ${unclaimed.length - 10} more` : ""}`.slice(0, 2900) } })
         else blocks.push({ type: "section", text: { type: "mrkdwn", text: "Nothing unclaimed. 🎉" } })
+        const week = Object.entries(this.a.claims).filter(([, c]) => now - Date.parse(c.at) < 7 * 86_400_000).map(([id, c]) => { const d = this.t.s.deliveries.find((x) => x.leadId === id && x.purpose === "channel"); return d ? (Date.parse(c.at) - Date.parse(d.at)) / 60_000 : undefined }).filter((x): x is number => x !== undefined && x >= 0).sort((p, q) => p - q)
+        if (week.length) blocks.push({ type: "context", elements: [{ type: "mrkdwn", text: `Claimed in the last 7 days: ${week.length} · median time to claim ${age(Math.max(1, Math.round(week[Math.floor(week.length / 2)]!)))}` }] })
         const text = `Leads digest: ${open.length} open, ${unclaimed.length} unclaimed`
         if (o.preview) return { blocks, text }
         if (!ch) throw new Error("Choose a digest channel (or enable a Slack rule).")
@@ -261,18 +325,18 @@ export class Automation {
     }
     private dedupe(id: string) { if (this.seen.includes(id)) return true; this.seen.push(id); if (this.seen.length > 500) this.seen.shift(); return false }
     private wantsDeals() { return this.a.events.rules.some((r) => r.enabled && r.kinds.some((k) => k.startsWith("deal."))) }
-    private eventTick = 0
+    /** Polling state lives in the persisted automation state, so a restart resumes (catch-up from the saved cursor) instead of re-baselining. */
+    private ps() { return (this.a.poll ??= { snap: {}, dealSnap: {} }) }
     async poll(o: { force?: boolean } = {}): Promise<{ events: number; baseline: boolean; tokens?: number }> {
         const pd = this.t.pd; if (!pd) throw new Error("Connect Pipedrive first.")
-        const startedAt = this.now(), before = pd.meter.tokens, first = !this.lastSince
-        const since = this.lastSince
-        const { rows, users } = await listRequests(pd, this.t.s.mapping, { includeArchived: true, updatedSince: first ? undefined : since }); this.t.users = users
+        const st: NonNullable<AutoState["poll"]> = this.ps(), startedAt = this.now(), before = pd.meter.tokens, first = !st.since
+        const { rows, users } = await listRequests(pd, this.t.s.mapping, { includeArchived: true, updatedSince: first ? undefined : st.since }); this.t.users = users
         const evs: PdEvent[] = []
         for (const r of rows) {
-            const prev = this.snap.get(r.id), cur = { ownerId: r.ownerId, labels: [...r.labels].sort().join("|"), archived: r.archived, title: r.title }
-            this.snap.set(r.id, cur)
+            const prev = st.snap[r.id], cur = { ownerId: r.ownerId, labels: [...r.labels].sort().join("|"), archived: r.archived, title: r.title }
+            st.snap[r.id] = cur
             if (first) continue
-            const base = { source: "poll" as const, entity: "lead" as const, entityId: r.id, title: r.title, url: r.url, ownerId: r.ownerId, at: r.updatedAt }
+            const base = { source: "poll" as const, entity: "lead" as const, entityId: r.id, title: r.title, url: r.url, ownerId: r.ownerId, at: r.updatedAt, ours: true }
             const mk = (kind: string, changes: PdEvent["changes"]) => evs.push({ ...base, id: `lead:${r.id}:${kind}:${JSON.stringify(changes.map((c) => c.to))}:${r.updatedAt}`, kind, changes })
             if (!prev) { if (!r.archived && !this.t.s.deliveries.some((d) => d.leadId === r.id)) mk("lead.created", []); continue }
             if (prev.ownerId !== cur.ownerId) mk("lead.owner_changed", [{ field: "owner_id", from: prev.ownerId, to: cur.ownerId }])
@@ -280,28 +344,27 @@ export class Automation {
             if (prev.archived !== cur.archived) mk(cur.archived ? "lead.archived" : "lead.unarchived", [{ field: "is_archived", from: prev.archived, to: cur.archived }])
         }
         if (this.wantsDeals()) {
-            if (first) this.lastDealsSince = new Date(startedAt - 60_000).toISOString()
+            if (first || !st.dealsSince) st.dealsSince = new Date(startedAt - 60_000).toISOString()
             else {
                 let cursor: string | undefined, pages = 0
                 do {
-                    const r = await pd.call<any[]>("GET", "/api/v2/deals", { query: { updated_since: this.lastDealsSince, limit: 100, cursor } }); cursor = r.extra?.next_cursor ?? undefined; pages++
+                    const r: { data: any[]; extra?: any } = await pd.call<any[]>("GET", "/api/v2/deals", { query: { updated_since: st.dealsSince, limit: 100, cursor } }); cursor = r.extra?.next_cursor ?? undefined; pages++
                     for (const dl of r.data ?? []) {
-                        const k = String(dl.id), prev = this.dealSnap.get(k); this.dealSnap.set(k, { stage: dl.stage_id, status: dl.status, owner: dl.owner_id })
-                        const base = { source: "poll" as const, entity: "deal" as const, entityId: dl.id, title: String(dl.title ?? `Deal ${dl.id}`), url: `https://${pd.creds.companyDomain}.pipedrive.com/deal/${dl.id}`, ownerId: dl.owner_id ?? null, at: String(dl.update_time ?? "") }
-                        if (!prev) { if (String(dl.add_time ?? "") >= new Date(Date.parse(this.lastDealsSince!)).toISOString().slice(0, 19).replace("T", " ")) evs.push({ ...base, id: `deal:${dl.id}:created`, kind: "deal.created", changes: [] }); continue }
+                        const k = String(dl.id), prev = st.dealSnap[k]; st.dealSnap[k] = { stage: dl.stage_id, status: dl.status, owner: dl.owner_id }
+                        const base = { source: "poll" as const, entity: "deal" as const, entityId: dl.id, title: String(dl.title ?? `Deal ${dl.id}`), url: `https://${pd.creds.companyDomain}.pipedrive.com/deal/${dl.id}`, ownerId: dl.owner_id ?? null, at: String(dl.update_time ?? ""), ours: OURS_TITLE.test(String(dl.title ?? "")) }
+                        if (!prev) { if (String(dl.add_time ?? "") >= new Date(Date.parse(st.dealsSince)).toISOString().slice(0, 19).replace("T", " ")) evs.push({ ...base, id: `deal:${dl.id}:created`, kind: "deal.created", changes: [] }); continue }
                         if (prev.stage !== dl.stage_id) evs.push({ ...base, id: `deal:${dl.id}:stage:${dl.stage_id}:${base.at}`, kind: "deal.stage_changed", changes: [{ field: "stage_id", from: prev.stage, to: dl.stage_id }] })
                         if (prev.status !== dl.status) evs.push({ ...base, id: `deal:${dl.id}:status:${dl.status}:${base.at}`, kind: "deal.status_changed", changes: [{ field: "status", from: prev.status, to: dl.status }] })
                     }
                 } while (cursor && pages < 5)
-                this.lastDealsSince = new Date(startedAt - 60_000).toISOString()
+                st.dealsSince = new Date(startedAt - 60_000).toISOString()
             }
         }
-        this.lastSince = new Date(startedAt - 60_000).toISOString(); this.lastPoll = startedAt
-        let n = 0; for (const e of evs) n += (await this.onEvent(e)).length
+        st.since = new Date(startedAt - 60_000).toISOString(); this.lastPoll = startedAt; this.t.save()
+        for (const e of evs) await this.onEvent(e)
         return { events: evs.length, baseline: first, tokens: pd.meter.tokens - before }
     }
-    private lastDealsSince?: string
-    resetPolling() { this.lastSince = undefined; this.snap.clear(); this.dealSnap.clear() }
+    resetPolling() { this.a.poll = { snap: {}, dealSnap: {} }; this.t.save() }
 
     /** Dispatch one normalized event to matching rules. Duplicates and echoes of our own writes are dropped. */
     async onEvent(e: PdEvent): Promise<Delivery[]> {
@@ -311,6 +374,7 @@ export class Automation {
         const out: Delivery[] = []
         for (const rule of this.a.events.rules) {
             if (!rule.enabled || !rule.kinds.includes(e.kind)) continue
+            if (e.entity !== "lead" && (rule.scope ?? "ours") === "ours" && !e.ours) continue   // deals/notes from the rest of the account are opt-in (scope: all)
             const ownerSlack = e.ownerId != null ? await this.slackIdFor(Number(e.ownerId)) : undefined
             const fields = e.changes.map((c) => ({ type: "mrkdwn", text: `*${esc(c.field.replace(/_/g, " "))}*\n${esc(this.fmt(c.field, c.from))} → ${esc(this.fmt(c.field, c.to))}` }))
             const mention = rule.mentionOwner && ownerSlack ? `<@${ownerSlack}> ` : ""
@@ -349,23 +413,126 @@ export class Automation {
         const out = await this.onEvent(e).catch(() => [])   // always 2xx: a Slack failure is ours to log, and a non-2xx would only make Pipedrive retry
         return { status: 200, body: { ok: true, delivered: out.length } }
     }
-    private ours() { const ids = new Set(Object.values(this.t.s.mapping?.labelIds ?? {})); return (d: Record<string, any>) => (Array.isArray(d.label_ids) && d.label_ids.some((x: string) => ids.has(x))) || /^(Invite request|Senior Living inquiry) ·/.test(String(d.title ?? "")) || !ids.size }
+    /** "Ours" = a lead with one of our labels or our title prefix; a deal converted from one (it keeps the title); a note on a lead we posted about. */
+    private ours() {
+        const ids = new Set(Object.values(this.t.s.mapping?.labelIds ?? {})), known = new Set(this.t.s.deliveries.map((d) => d.leadId).filter(Boolean) as string[])
+        return (entity: string, d: Record<string, any>) => {
+            if (entity === "note") return !!d.lead_id && known.has(String(d.lead_id))
+            return (Array.isArray(d.label_ids) && d.label_ids.some((x: string) => ids.has(x))) || OURS_TITLE.test(String(d.title ?? "")) || (entity === "lead" && !ids.size)
+        }
+    }
     async webhookList() { if (!this.t.pd) throw new Error("Connect Pipedrive first."); return (await this.t.pd.call<any[]>("GET", "/api/v1/webhooks")).data }
+    /** All-or-nothing: if any of the three subscriptions fails, the ones already created are removed. Re-registering replaces the old set and keeps the password. */
     async webhookCreate(url: string) {
         if (!this.t.pd) throw new Error("Connect Pipedrive first.")
         if (!/^https:\/\//.test(url)) throw new Error("subscription_url must be a public https URL (Pipedrive cannot reach localhost; use a tunnel).")
-        const w = this.a.events.webhook; w.user = "tower"; w.password = crypto.randomUUID().replace(/-/g, ""); w.url = url; w.enabled = true; w.ids = []
-        for (const obj of ["lead", "deal", "note"]) { const r = await this.t.pd.call<any>("POST", "/api/v1/webhooks", { body: { subscription_url: url, event_action: "*", event_object: obj, name: `Budy tower · ${obj}`, version: "2.0", http_auth_user: w.user, http_auth_password: w.password } }); w.ids.push(r.data.id) }
-        this.t.save(); return { ids: w.ids, url }
+        const w = this.a.events.webhook, pw = w.password ?? crypto.randomUUID().replace(/-/g, "")
+        for (const id of w.ids) await this.t.pd.call("DELETE", `/api/v1/webhooks/${id}`).catch(() => undefined)
+        const made: number[] = []
+        try {
+            for (const obj of ["lead", "deal", "note"]) { const r = await this.t.pd.call<any>("POST", "/api/v1/webhooks", { body: { subscription_url: url, event_action: "*", event_object: obj, name: `Budy tower · ${obj}`, version: "2.0", http_auth_user: "tower", http_auth_password: pw } }); made.push(r.data.id) }
+        } catch (e) { for (const id of made) await this.t.pd.call("DELETE", `/api/v1/webhooks/${id}`).catch(() => undefined); w.ids = []; w.enabled = false; this.t.save(); throw e }
+        Object.assign(w, { user: "tower", password: pw, url, enabled: true, ids: made }); this.t.save(); return { ids: made, url }
     }
     async webhookDelete() { if (!this.t.pd) throw new Error("Connect Pipedrive first."); const w = this.a.events.webhook; for (const id of w.ids) await this.t.pd.call("DELETE", `/api/v1/webhooks/${id}`).catch(() => undefined); w.ids = []; w.enabled = false; delete w.password; this.t.save() }
 
+    /** Validated, merged settings update (the only write path for the Automation tab). */
+    applySettings(input: unknown): AutoState {
+        const r = settingsSchema.safeParse(input); if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "))
+        const b = r.data, a = this.a
+        let reminders = a.reminders
+        if (b.reminders) { const x = b.reminders; reminders = { ...a.reminders, ...x, steps: x.steps ? [...x.steps].sort((p, q) => p.afterMin - q.afterMin) : a.reminders.steps, hours: { ...a.reminders.hours, ...x.hours }, escalation: { ...a.reminders.escalation, ...x.escalation } } as AutoState["reminders"] }
+        if (reminders.hours.start >= reminders.hours.end) throw new Error("reminders.hours: start must be before end")   // validate before mutating anything
+        a.reminders = reminders
+        if (b.digest) a.digest = { ...a.digest, ...b.digest }
+        if (b.limits) a.limits = { ...a.limits, ...b.limits }
+        if (b.events) { if (b.events.poll) a.events.poll = { ...a.events.poll, ...b.events.poll }; if (b.events.rules) a.events.rules = b.events.rules as PdEventRule[] }
+        this.t.save(); return a
+    }
+
+    /* ----- explain / dry run ----- */
+    /** What would happen for a lead (or a sample): per rule whether it posts and why not, who is pinged, and when each reminder step is due. Posts nothing. */
+    async dryRun(leadId?: string) {
+        let data: NotifyData = sampleData("senior-living"), createdMs = this.now()
+        if (leadId && this.t.pd) { const { rows } = await listRequests(this.t.pd, this.t.s.mapping, { includeArchived: true }); const row = rows.find((x) => x.id === leadId); if (!row) throw new Error("Lead not found"); data = { ...fromRow(row), ownerId: row.ownerId ?? undefined }; createdMs = Date.parse(row.createdAt.includes("T") ? row.createdAt : row.createdAt.replace(" ", "T") + "Z") || createdMs }
+        else if (data.ownerId == null) data = { ...data, ownerId: this.defaultOwner().id }
+        const rules = []
+        for (const rule of this.t.s.rules as Rule[]) {
+            const why: string[] = []
+            if (!rule.enabled) why.push("rule is disabled")
+            if (!rule.events.includes("new")) why.push("rule does not listen for new submissions")
+            if (rule.tracks.length && !rule.tracks.includes(data.track as never)) why.push(`track ${data.track} is not in the rule's tracks`)
+            if (rule.verifiedOnly && !data.verified) why.push("rule is verified-only and this lead is unverified")
+            const route = await this.route(rule, data)
+            if (route.skip) why.push("owner has no Slack match and the fallback is skip")
+            const q = route.quiet && inQuiet(this.now(), this.a.reminders.hours.tz, route.quiet)
+            rules.push({ id: rule.id, name: rule.name, wouldPost: why.length === 0, reasons: why, channel: route.channel, ping: route.mentionText, dm: route.dm ? { to: this.nameOf(route.dm), held: !!q, capped: this.overCap(route.dm) } : null, notes: route.notes, repeat: rule.repeat ?? "thread" })
+        }
+        const r = this.a.reminders
+        return { lead: { id: data.leadId, title: data.title, owner: data.ownerName, ownerId: data.ownerId }, rules, reminders: { enabled: r.enabled, steps: r.steps.map((st) => ({ afterMin: st.afterMin, action: st.action, dueAt: new Date(dueAt(createdMs, st.afterMin, r.hours, r.businessOnly)).toISOString() })) } }
+    }
+
+    /* ----- readiness ----- */
+    async readiness(): Promise<{ id: string; label: string; status: "ok" | "warn" | "fail" | "info"; detail: string; fix?: string }[]> {
+        const out: Awaited<ReturnType<Automation["readiness"]>> = [], add = (id: string, label: string, status: "ok" | "warn" | "fail" | "info", detail: string, fix?: string) => out.push({ id, label, status, detail, fix })
+        const t = this.t
+        add("pd", "Pipedrive connected", t.pd ? "ok" : "fail", t.pd ? `${t.pd.creds.companyDomain}${t.pdDemo ? " (demo)" : ""}` : "not connected", t.pd ? undefined : "Connect Pipedrive in the header banner.")
+        add("slack", "Slack connected", t.slack ? "ok" : "fail", t.slack ? `${t.slackInfo?.team ?? ""}${t.slackDemo ? " (demo)" : ""}` : "not connected", t.slack ? undefined : "Connect Slack in the Slack alerts tab.")
+        add("mapping", "Pipedrive setup done (labels, fields, default owner)", t.s.mapping ? "ok" : "warn", t.s.mapping ? `default owner: ${this.defaultOwner().name ?? this.defaultOwner().id ?? "unknown until Pipedrive is connected"}` : "no mapping", t.s.mapping ? undefined : "Run Pipedrive setup.")
+        if (t.slack && t.pd) {
+            const me = t.pdMe?.email
+            if (me) try { await t.slack.lookupByEmail(me); add("scope.email", "Slack scope users:read.email", "ok", "users.lookupByEmail works") } catch (e) {
+                const code = e instanceof SlackError ? e.code : String(e)
+                add("scope.email", "Slack scope users:read.email", code === "users_not_found" ? "warn" : "fail", code, code === "missing_scope" ? "Add users:read.email to the app, reinstall it, update the bot token." : code === "users_not_found" ? "Your Pipedrive email has no Slack match; fine if emails differ, set an override in People." : undefined)
+            }
+            const list = await this.listSlackUsers(); add("scope.list", "Slack scope users:read (users.list)", list.length ? "ok" : "warn", `${list.length} Slack users`, list.length ? undefined : "Add users:read so escalation names can be resolved.")
+            const people = (await this.people()).filter((p) => p.active), un = people.filter((p) => !p.slackId)
+            add("people", "Pipedrive users matched to Slack", un.length === 0 ? "ok" : "warn", `${people.length - un.length}/${people.length} matched${un.length ? `; unmatched: ${un.map((u) => u.name).join(", ")}` : ""}`, un.length ? "Set a manual override in People for each unmatched owner." : undefined)
+            const tgt = await this.resolveTarget(this.a.reminders.escalation.target)
+            add("escalation", "Escalation target resolves to a Slack user", tgt.placeholder ? "warn" : "ok", tgt.placeholder ? `“${this.a.reminders.escalation.target}” is a placeholder` : tgt.display, tgt.placeholder ? "Enter a real name, email or Slack ID in Reminders." : undefined)
+        }
+        add("dm", "DMs to owners", "info", "chat.postMessage to a user id opens the bot DM; it needs chat:write only. Unproven until the live check (stage 11) runs.")
+        add("scheduler", "Scheduler running", this.timer ? "ok" : "warn", this.timer ? "ticks every minute" : "not started (starts with the server)", this.timer ? undefined : "Restart the server.")
+        add("reminders", "Reminders", this.a.reminders.enabled ? "ok" : "info", this.a.reminders.enabled ? `${this.a.reminders.steps.length} steps, ${this.a.reminders.businessOnly ? "business hours" : "wall clock"} in ${this.a.reminders.hours.tz}` : "off")
+        add("poll", "Pipedrive polling", this.a.events.poll.enabled ? (this.a.poll?.since ? "ok" : "warn") : "info", this.a.events.poll.enabled ? (this.a.poll?.since ? `baseline set; last cursor ${this.a.poll.since}` : "no baseline yet") : "off", this.a.events.poll.enabled && !this.a.poll?.since ? "Click Poll now once to capture the baseline." : undefined)
+        const w = this.a.events.webhook
+        add("webhook", "Webhook receiver", w.enabled ? (w.password ? "ok" : "warn") : "info", w.enabled ? `${w.ids.length} subscriptions → ${w.url ?? "?"}${w.password ? "" : " (password not remembered: re-register)"}` : "off (optional; needs a public https URL)", w.enabled && !w.password ? "Register again to mint a new password." : undefined)
+        return out
+    }
+    /** Prove a public URL (tunnel) reaches this receiver: an unauthenticated probe must come back 401 (or 404 when the receiver is still off) from this app. */
+    async webhookCheck(url: string): Promise<{ reachable: boolean; detail: string }> {
+        let u: URL; try { u = new URL(url) } catch { throw new Error("Not a URL.") }
+        if (u.protocol !== "https:") throw new Error("Pipedrive only calls https URLs.")
+        if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[?::1)/i.test(u.hostname) || /^172\.(1[6-9]|2\d|3[01])\./.test(u.hostname)) throw new Error("That is a private address; Pipedrive cannot reach it. Use the tunnel's public URL.")
+        try {
+            const r = await this.t.fetchImpl()(u.toString(), { method: "POST", headers: { "content-type": "application/json", authorization: "Basic " + Buffer.from("probe:probe").toString("base64") }, body: "{}", signal: AbortSignal.timeout(8000) })
+            const j = (await r.json().catch(() => ({}))) as { error?: string }
+            if (r.status === 401 && j.error === "bad credentials") return { reachable: true, detail: "Reached the receiver (401 for the probe, as expected)." }
+            if (r.status === 404 && j.error === "webhook receiver is off") return { reachable: true, detail: "Reached this app; the receiver is off until you register." }
+            return { reachable: false, detail: `The URL answered ${r.status}, but not from this receiver. Check the tunnel target and path.` }
+        } catch (e) { return { reachable: false, detail: `No answer: ${e instanceof Error ? e.message : String(e)}` } }
+    }
+
     /* ----- scheduler ----- */
+    private ticking = false
     async tick() {
-        const now = this.now(), a = this.a
-        if (a.reminders.enabled && now - this.lastRemind >= a.reminders.tickMin * 60_000) await this.remindTick().catch(() => undefined)
-        if (a.digest.enabled) await this.digestRun().catch(() => undefined)
-        if (a.events.poll.enabled && this.t.pd && now - this.lastPoll >= a.events.poll.intervalMin * 60_000) await this.poll().catch(() => undefined)
+        if (this.ticking) return   // a slow tick must not overlap the next one (double reminders)
+        this.ticking = true
+        try {
+            const now = this.now(), a = this.a
+            if (a.queue.length) await this.flushQueue().catch(() => undefined)
+            if (a.reminders.enabled && now - this.lastRemind >= a.reminders.tickMin * 60_000) await this.remindTick().catch(() => undefined)
+            if (a.digest.enabled) await this.digestRun().catch(() => undefined)
+            if (a.events.poll.enabled && this.t.pd && now - this.lastPoll >= a.events.poll.intervalMin * 60_000) await this.poll().catch(() => undefined)
+            this.prune()
+        } finally { this.ticking = false }
+    }
+    /** Drop reminder state for leads that no longer have a delivery, and stale snapshots of unknown leads' echo windows. */
+    prune() {
+        const live = new Set(this.t.s.deliveries.map((d) => d.leadId).filter(Boolean) as string[])
+        for (const k of Object.keys(this.a.remind)) if (!live.has(k)) delete this.a.remind[k]
+        for (const k of Object.keys(this.a.claims)) if (!live.has(k)) delete this.a.claims[k]
+        for (const [k, m] of this.recent) { for (const [f, e] of m) if (e.until < this.now()) m.delete(f); if (!m.size) this.recent.delete(k) }
     }
     private timer?: ReturnType<typeof setInterval>
     start(ms = 60_000) { this.stop(); this.timer = setInterval(() => void this.tick(), ms); this.timer.unref?.() }

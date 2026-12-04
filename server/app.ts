@@ -171,11 +171,18 @@ export function createApp(d: Deps) {
 
     if (d.tower) app.route("/api/tower", towerRoutes(d.tower))
     // Pipedrive webhook receiver: reachable from outside (tunnel), so it is not behind the tower's localhost guard; it needs HTTP basic auth.
-    if (d.tower) app.post("/api/webhooks/pipedrive", async (c) => {
-        const r = await d.tower!.automation.receiveWebhook(c.req.header("authorization"), await c.req.json().catch(() => null))
-        return c.json(r.body, r.status as 200 | 400 | 401 | 404)
-    })
-
+    if (d.tower) {
+        let win = { at: Date.now(), n: 0 }
+        app.post("/api/webhooks/pipedrive", async (c) => {
+            if (Date.now() - win.at > 60_000) win = { at: Date.now(), n: 0 }
+            if (++win.n > 300) return c.json({ error: "too many requests" }, 429, { "retry-after": "60" })   // Pipedrive retries 429s
+            const text = await c.req.text()
+            if (text.length > 256 * 1024) return c.json({ error: "payload too large" }, 413)
+            let parsed: unknown = null; try { parsed = JSON.parse(text) } catch { /* handled as 400 by the receiver */ }
+            const r = await d.tower!.automation.receiveWebhook(c.req.header("authorization"), parsed)
+            return c.json(r.body, r.status as 200 | 400 | 401 | 404)
+        })
+    }
     if (d.devRoutes) {
         app.get("/api/dev/outbox", (c) => c.json({ events: d.outbox?.list() ?? [] }))
         app.get("/api/dev/requests", async (c) => c.json({ requests: await d.store.list() }))

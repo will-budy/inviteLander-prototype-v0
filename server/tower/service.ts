@@ -17,7 +17,7 @@ import { CallRecorder } from "../validation/recorder.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
 export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData
-    purpose?: "channel" | "dm" | "repeat" | "reminder" | "digest" | "pipedrive"; threadTs?: string; recipient?: string; mention?: string; note?: string; blocks?: unknown[] }
+    purpose?: "channel" | "dm" | "repeat" | "reminder" | "digest" | "pipedrive"; threadTs?: string; recipient?: string; mention?: string; note?: string; blocks?: unknown[]; text?: string }
 
 type Persisted = {
     templates: Template[]; rules: Rule[]; deliveries: Delivery[]; mapping?: Mapping; forwardSubmissions: boolean; remember: boolean; auto?: AutoState
@@ -47,7 +47,9 @@ export class Tower {
     save() {
         if (!this.o.file) return
         const { pd, slack, ...rest } = this.s
-        const out: Persisted = this.s.remember ? this.s : (rest as Persisted)
+        let out: Persisted = this.s.remember ? this.s : (rest as Persisted)
+        // The webhook receiver's basic-auth password is a credential: it only reaches disk when the user chose "remember".
+        if (!this.s.remember && out.auto?.events.webhook.password) out = { ...out, auto: { ...out.auto, events: { ...out.auto.events, webhook: { ...out.auto.events.webhook, password: undefined } } } }
         mkdirSync(dirname(this.o.file), { recursive: true }); writeFileSync(this.o.file, JSON.stringify(out, null, 1), { mode: 0o600 })
     }
     private fx(): typeof fetch { return this.o.fetchImpl ?? fetch }
@@ -214,7 +216,7 @@ export class Tower {
         const d = await this.deliver(ch, data, undefined, { mention: route.mentionText || undefined })
         if (route.notes.length) d.note = route.notes.join("; ")
         const out = [d]
-        if (route.dm) out.push(await this.automation.dm(route.dm, data))
+        if (route.dm) { const x = await this.automation.dm(route.dm, data, undefined, route.quiet); if (x) out.push(x) }
         return out
     }
     async sendTest(channel: string, templateId: string, leadId?: string) {
@@ -245,15 +247,17 @@ export class Tower {
         const log = (status: "sent" | "failed", title: string, error?: string) => { this.s.deliveries.unshift({ id: id(), at: new Date(this.now()).toISOString(), kind: "action", channel, channelName: parent?.channelName ?? channel, leadId: lead, title, status, attempts: 1, error }); this.save() }
         const say = (text: string) => this.slack!.ephemeral(channel, user, text).catch(() => undefined)
         /** Update every card for this lead (channel post and owner DM) so nobody acts on a stale one. */
-        const redrawAll = async (status: string, ownerName?: string) => {
-            for (const d of this.s.deliveries.filter((x) => x.kind === "message" && x.leadId === lead && x.status === "sent" && x.ts && x.data && (x.purpose ?? "channel") !== "reminder" && (x.purpose === "dm" || x.purpose === "channel" || !x.purpose))) {
-                if (ownerName) d.data!.ownerName = ownerName
-                const m = buildMessage(this.tplFor(d), d.data!, { mention: d.mention })
-                await this.slack!.update(d.channel, d.ts!, m.text, withOutcome(m.blocks as any[], status)).catch(() => undefined)
+        const redrawAll = async (status: string, ownerName?: string, scope: "all" | "reminders" = "all") => {
+            for (const d of this.s.deliveries.filter((x) => x.kind === "message" && x.leadId === lead && x.status === "sent" && x.ts && (x.data || x.blocks) && (scope === "all" || x.purpose === "reminder"))) {
+                if (d.data) {
+                    if (ownerName) d.data.ownerName = ownerName
+                    const m = buildMessage(this.tplFor(d), d.data, { mention: d.mention })
+                    await this.slack!.update(d.channel, d.ts!, m.text, withOutcome(m.blocks as any[], status)).catch(() => undefined)
+                } else if (d.purpose === "reminder" && d.blocks) await this.slack!.update(d.channel, d.ts!, d.text ?? d.title, withOutcome(d.blocks as any[], status)).catch(() => undefined)   // reminder buttons must not outlive the decision
             }
         }
         if (a.action_id === "tower_snooze") { const m = this.automation.snooze(lead); await say(`Snoozed reminders for ${m >= 60 ? m / 60 + " h" : m + " min"}.`); return log("sent", "snoozed") }
-        if (a.action_id === "tower_ack") { this.automation.stopReminders(lead, "acknowledged"); await say("Acknowledged. No more reminders for this lead."); return log("sent", "acknowledged") }
+        if (a.action_id === "tower_ack") { this.automation.stopReminders(lead, "acknowledged"); await redrawAll(`👍 Acknowledged by <@${user}>`, undefined, "reminders"); await say("Acknowledged. No more reminders for this lead."); return log("sent", "acknowledged") }
         if (!this.pd) { await say("Pipedrive isn't connected in the control tower, so I can't do that."); return log("failed", `${a.action_id} (no Pipedrive)`, "pipedrive not connected") }
         try {
             if (a.action_id === "tower_claim") {
@@ -261,6 +265,9 @@ export class Tower {
                 if (!email) { await say("I can't read your Slack email. Add the `users:read.email` scope to the app, then try again."); return log("failed", "claim", "no email scope") }
                 const owner = (this.users.length ? this.users : await listUsers(this.pd)).find((u) => u.email.toLowerCase() === email.toLowerCase() && u.active)
                 if (!owner) { await say(`No active Pipedrive user has the email ${email}.`); return log("failed", "claim", "no matching pipedrive user") }
+                // Two people can click Claim on the same lead: never silently take it from a different, non-default owner.
+                const cur = ((await this.pd.call<any>("GET", `/api/v1/leads/${lead}`)).data ?? {}).owner_id as number | undefined, def = this.automation.defaultOwner().id
+                if (cur != null && cur !== def && cur !== owner.id) { const who = this.users.find((u) => u.id === cur)?.name ?? `user ${cur}`; await say(`Already claimed by ${who}.`); return log("failed", "claim", `already claimed by ${who}`) }
                 this.echo("assign", lead, { ownerId: owner.id }); await runAction(this.pd, "assign", lead, { ownerId: owner.id })
                 this.s.auto!.claims[lead] = { by: owner.name, at: new Date(this.now()).toISOString() }; this.automation.stopReminders(lead, "claimed")
                 await redrawAll(`✅ Claimed by <@${user}> (${owner.name})`, owner.name); log("sent", `claimed by ${owner.name}`)

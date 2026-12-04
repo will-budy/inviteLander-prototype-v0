@@ -13,3 +13,14 @@ Defaults (decided with the owner): a new lead posts to the rule's channel with `
 - **Events**: `poll()` diffs `GET /leads` (`updated_since`) plus `/leads/archived` (no `updated_since`: read in full, a mismatch the offline docs check caught) and optionally `GET /api/v2/deals`; first run is a baseline. `receiveWebhook` (route `/api/webhooks/pipedrive`, basic auth, always 2xx once authenticated) feeds the same `onEvent`, which dedupes by event id and drops echoes of the tower's own writes (`noteWrite` by field + value, 5 min).
 - **Webhooks need a public https URL**; Pipedrive cannot reach localhost, so tunnel it. Polling needs nothing.
 - **Verify**: `npm test` (test/automation.test.ts) and validation stage 10 (`server/validation/automation.ts`). Live behavior (DM permission, mention rendering, webhook delivery) stays unverified until run on a real workspace.
+
+## Hardening and extensions (audit round)
+- **Time math**: `businessMinutes` is day arithmetic on cached `Intl` formatters (a DST change inside the span moves it by up to an hour); `dueAt` inverts it for the Explain timeline.
+- **Reminders** retry a failed send next tick (3 tries, then give up); one stream per lead; `tick()` never overlaps; state is pruned to leads that still have deliveries.
+- **DM limits**: per-rule quiet hours (DMs queued in `auto.queue`, flushed by the tick) and `limits.dmPerDay` per person; skips leave a "(not sent)" row with the reason.
+- **Settings** go through `applySettings` (zod, validated before any mutation). Never write `auto` directly from routes.
+- **Secrets**: the webhook password is stripped from the file unless "remember" is on.
+- **Events** state (cursor + snapshots) is persisted in `auto.poll`; deals/notes are limited to "ours" unless the event rule scope is `all`; `webhookCreate` is all-or-nothing; the route caps body size and rate.
+- **Claim** refuses to overwrite a different non-default owner; reminder buttons are removed once a lead is claimed/acknowledged.
+- **Explain/readiness**: `dryRun(leadId?)`, `readiness()`, `webhookCheck(url)`; live checks are stage 11 (`auto.live.*`); the rollout runbook is `docs/AUTOMATION-ROLLOUT.md`.
+- **Deliberately not built**: round-robin default ownership and Slack slash commands (they change lead creation and need a new Socket Mode envelope type; propose before building).
