@@ -28,7 +28,7 @@ Open **http://localhost:5273**. In fake SMS mode the verification code is always
 3. Open the dev console under the panel: you should see the fake SMS, Pipedrive lead and Slack message with the form's key fields.
 
 ## 5. Test the control tower with demo data
-1. Click **Control tower** (top right) → **Use demo data**.
+1. Click **Control tower** (top right). It opens without credentials (empty tables). Click **Use demo data** (or **Connect Pipedrive** → modal → **Use demo data instead**).
 2. **Requests**: rows appear; open one, run an action (assign, note). Token cost is shown first.
 3. **Slack alerts** → connect demo → send a test post; simulate a **Claim** click and watch the owner and message update.
 
@@ -44,7 +44,7 @@ Then complete [AUDIT-CHECKLIST.md](AUDIT-CHECKLIST.md), sections A and B.
 
 ## 7. Live tier (only with real credentials, after approval)
 1. Use a **sandbox** Pipedrive account and a **test** Slack workspace/channel. Prepare tokens per [GO-LIVE.md](GO-LIVE.md) (Slack bot `xoxb-…`, optional app-level `xapp-…` with `connections:write`).
-2. Control tower → connect Pipedrive with the real domain and token, tag the account **sandbox**; connect Slack.
+2. Control tower → **Connect Pipedrive** (modal): real domain and token, account type **sandbox**; then connect Slack.
 3. Validation suite → **Live (with credentials)**. Enter the test channel, type the company domain, then run stages **in order**, stopping at the first failure:
    - 0 Preflight, 1 Read-only (no writes)
    - 2 Setup (creates labels + custom fields), 3 Write chain (marker records `[VT <run>]`, cleaned up)
