@@ -4,7 +4,8 @@ export class SlackError extends Error {
     constructor(public method: string, public code: string, public retryAfter?: number) { super(`Slack ${method}: ${code}${retryAfter ? ` (retry after ${retryAfter}s)` : ""}`) }
 }
 /** Methods the docs list as HTTP GET (query/form args only, JSON bodies are ignored). Everything else posts JSON. */
-const GET_METHODS = new Set(["conversations.list", "conversations.info", "conversations.members", "users.info", "users.lookupByEmail", "chat.getPermalink"])
+const GET_METHODS = new Set(["conversations.list", "conversations.info", "conversations.members", "users.info", "users.lookupByEmail", "users.list", "chat.getPermalink"])
+export type SlackUser = { id: string; name: string; real_name?: string; deleted?: boolean; is_bot?: boolean; tz?: string; profile?: { email?: string; display_name?: string } }
 export type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members?: number }
 
 export class SlackClient {
@@ -32,7 +33,14 @@ export class SlackClient {
         return out.sort((a, b) => a.name.localeCompare(b.name))
     }
     join(channel: string) { return this.api("conversations.join", { channel }) }
-    post(channel: string, text: string, blocks?: unknown[]) { return this.api<{ ts: string; channel: string }>("chat.postMessage", { channel, text, blocks, unfurl_links: false }) }
+    /** `channel` may be a user id: Slack then opens (or reuses) the bot's DM with that user and returns the DM channel id. */
+    post(channel: string, text: string, blocks?: unknown[], o: { thread_ts?: string } = {}) { return this.api<{ ts: string; channel: string }>("chat.postMessage", { channel, text, blocks, unfurl_links: false, ...(o.thread_ts ? { thread_ts: o.thread_ts } : {}) }) }
+    lookupByEmail(email: string) { return this.api<{ user: SlackUser }>("users.lookupByEmail", { email }).then((r) => r.user) }
+    async listUsers(): Promise<SlackUser[]> {
+        const out: SlackUser[] = []; let cursor: string | undefined
+        do { const r = await this.api<{ members: SlackUser[]; response_metadata?: { next_cursor?: string } }>("users.list", { limit: 200, cursor }); out.push(...r.members); cursor = r.response_metadata?.next_cursor || undefined } while (cursor)
+        return out
+    }
     update(channel: string, ts: string, text: string, blocks?: unknown[]) { return this.api("chat.update", { channel, ts, text, blocks }) }
     delete(channel: string, ts: string) { return this.api("chat.delete", { channel, ts }) }
     ephemeral(channel: string, user: string, text: string) { return this.api("chat.postEphemeral", { channel, user, text }) }
@@ -41,9 +49,9 @@ export class SlackClient {
 }
 
 /** Post, retrying once after Retry-After (capped) and joining a public channel the bot isn't in yet. */
-export async function postWithRecovery(c: SlackClient, channel: string, text: string, blocks: unknown[], sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+export async function postWithRecovery(c: SlackClient, channel: string, text: string, blocks: unknown[], sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)), o: { thread_ts?: string } = {}) {
     for (let attempt = 0; ; attempt++) {
-        try { return await c.post(channel, text, blocks) } catch (e) {
+        try { return await c.post(channel, text, blocks, o) } catch (e) {
             if (!(e instanceof SlackError) || attempt >= 2) throw e
             if (e.code === "ratelimited") { await sleep(Math.min(e.retryAfter ?? 1, 10) * 1000); continue }
             if (e.code === "not_in_channel") { await c.join(channel); continue }

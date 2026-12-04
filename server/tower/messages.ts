@@ -13,7 +13,7 @@ export const defaultTemplates = (): Template[] => [
 ]
 
 export type NotifyData = {
-    leadId?: string; title: string; track: string; verified: boolean; url?: string; formName: string; ownerName?: string
+    leadId?: string; ownerId?: number; title: string; track: string; verified: boolean; url?: string; formName: string; ownerName?: string
     person: { name: string; email: string; phone: string }; answers: Record<string, string>
 }
 const clean = (v: unknown) => (typeof v === "string" ? v : "")
@@ -36,13 +36,14 @@ export const sampleData = (track: "invite" | "senior-living"): NotifyData => tra
     ? { leadId: "sample", title: "Invite request · Ada Lovelace", track, verified: true, url: "https://example.pipedrive.com/leads/inbox/sample", formName: "qualifier", ownerName: "Will Olson", person: { name: "Ada Lovelace", email: "ada@analytical.co", phone: "+14155550123" }, answers: { role: "Founder / CEO", companySize: "Small (11–50)", goals: "Inbox & scheduling, Operations follow-through", linkedin: "https://www.linkedin.com/in/ada" } }
     : { leadId: "sample", title: "Senior Living inquiry · Sam Lee", track, verified: false, url: "https://example.pipedrive.com/leads/inbox/sample", formName: "senior-living", person: { name: "Sam Lee", email: "sam@acme.org", phone: "" }, answers: { organization: "Acme Senior Living", metBefore: "Yes, at a conference or event", orgType: "Senior Living Operator/Management Company" } }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 const labelOf = (id: string) => { for (const s of QUESTION_SETS) { const f = s.fields.find((x) => x.id === id); if (f) return f.label } return id }
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s)
 
-export function buildMessage(t: Template, d: NotifyData): { text: string; blocks: unknown[] } {
-    const text = `${t.header}: ${d.person.name || d.title}${d.person.email ? ` <${d.person.email}>` : ""}`.replace(/[<>]/g, "")
+export function buildMessage(t: Template, d: NotifyData, o: { mention?: string } = {}): { text: string; blocks: unknown[] } {
+    const text = `${o.mention ? o.mention + " " : ""}${t.header}: ${d.person.name || d.title}${d.person.email ? ` ${d.person.email}` : ""}`.replace(/[<>]/g, (c, i, all) => (/<[@!]/.test(all.slice(i, i + 2)) || (c === ">" && /<[@!][^<>]*$/.test(all.slice(0, i))) ? c : ""))
     const blocks: any[] = [{ type: "header", text: { type: "plain_text", text: clip(t.header, 150) } }]
+    if (o.mention) blocks.push({ type: "section", text: { type: "mrkdwn", text: o.mention } })
     const top: string[] = []
     if (t.showContact) {
         top.push(`*Name*\n${esc(d.person.name || "—")}`, `*Email*\n${esc(d.person.email || "—")}`)

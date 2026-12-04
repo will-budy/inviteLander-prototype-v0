@@ -17,7 +17,7 @@ export function fakePipedrive(opts: {
             { id: 2, name: "Jae Park", email: "jae@budy.bot", active_flag: true },
             { id: 3, name: "Sam Rivera", email: "sam@budy.bot", active_flag: true },
         ] as Json[],
-        labels: [] as Json[], fields: [] as Json[], persons: [] as Json[], leads: [] as Json[], notes: [] as Json[],
+        labels: [] as Json[], fields: [] as Json[], persons: [] as Json[], leads: [] as Json[], notes: [] as Json[], deals: [] as Json[],
         conversions: new Map<string, Json>(), seq: { person: 100 },
     }
     let dailyLeft = 29_000
@@ -86,7 +86,12 @@ export function fakePipedrive(opts: {
             const i = db.persons.findIndex((x) => x.id === Number(m![1])); if (i < 0) return err(404, "not found")
             db.persons.splice(i, 1); return ok({ id: Number(m[1]) })
         }
-        if ((m = path.match(/^\/api\/v2\/deals\/(\d+)$/)) && method === "DELETE") return ok({ id: Number(m[1]) })
+        if (method === "GET" && path === "/api/v2/deals") {
+            const since = q.get("updated_since"); const rows = db.deals.filter((d) => !since || d.update_time >= since.replace("T", " ").replace("Z", ""))
+            return ok(rows, { next_cursor: null })
+        }
+        if ((m = path.match(/^\/api\/v2\/deals\/(\d+)$/)) && method === "PATCH") { const d = db.deals.find((x) => x.id === Number(m![1])); if (!d) return err(404, "not found"); Object.assign(d, body, { update_time: now() }); return ok(d) }
+        if ((m = path.match(/^\/api\/v2\/deals\/(\d+)$/)) && method === "DELETE") { const i = db.deals.findIndex((x) => x.id === Number(m![1])); if (i >= 0) db.deals.splice(i, 1); return ok({ id: Number(m[1]) }) }
         if ((m = path.match(/^\/api\/v2\/persons\/(\d+)$/)) && method === "PATCH") {
             const p = db.persons.find((x) => x.id === Number(m![1])); if (!p) return err(404, "not found")
             Object.assign(p, body, { update_time: now() }); return ok(p)
@@ -119,7 +124,8 @@ export function fakePipedrive(opts: {
         if ((m = path.match(/^\/api\/v2\/leads\/([0-9a-f-]{36})\/convert\/deal$/)) && method === "POST") {
             const l = db.leads.find((x) => x.id === m![1]); if (!l) return err(404, "Lead not found")
             const cid = uuid()
-            db.conversions.set(cid, { lead_id: l.id, deal_id: 900 + db.conversions.size, conversion_id: cid, status: "completed" })
+            const dealId = 900 + db.conversions.size; db.deals.push({ id: dealId, title: l.title, owner_id: l.owner_id, stage_id: 1, status: "open", pipeline_id: 1, add_time: now(), update_time: now() })
+            db.conversions.set(cid, { lead_id: l.id, deal_id: dealId, conversion_id: cid, status: "completed" })
             l.is_archived = true; l.archive_reason = "converted"
             return ok({ conversion_id: cid })
         }

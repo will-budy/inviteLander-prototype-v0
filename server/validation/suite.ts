@@ -15,6 +15,7 @@ import { classify, type CallRecorder } from "./recorder.ts"
 import { verdictPipedrive } from "./docs.ts"
 import type { InviteRequest } from "../types.ts"
 import { GOLDEN } from "./golden.ts"
+import { AUTOMATION_CHECKS } from "./automation.ts"
 
 export type Status = "pass" | "fail" | "warn" | "skip" | "manual"
 export type Tier = "offline" | "live"
@@ -58,6 +59,7 @@ export const STAGES = [
     { n: 7, name: "Webhooks", live: "Read + dry-run body (receiver needs a public URL)" },
     { n: 8, name: "Strict fakes", live: "Offline only: restricted scopes, 429, 5xx, network loss" },
     { n: 9, name: "Golden examples", live: "Offline only: payloads printed in the Pipedrive/Slack docs replayed against our code" },
+    { n: 10, name: "Automation", live: "Offline only: routing + DM, repeat threads, reminders/escalation, digest, Pipedrive events" },
 ] as const
 
 export const sampleAnswers = (setId: string): Record<string, string | string[]> => {
@@ -364,6 +366,7 @@ export const CHECKS: CheckDef[] = [
 CHECKS.push({ id: "golden.docs", stage: 9, integration: "app", feature: "Docs fidelity", title: "Docs' own examples replayed against our code", ref: "docs/pipedrive + docs/slack _sources", only: "offline", run: async (env, step) => {
     for (const g of GOLDEN) await step(g.id, g.title, async () => g.run({ records: env.rec.records.filter((r) => r.runId === env.runId) }))
 } })
+CHECKS.push(...AUTOMATION_CHECKS)
 export const checkMeta = (c: CheckDef) => ({ id: c.id, stage: c.stage, integration: c.integration, feature: c.feature, title: c.title, ref: c.ref, write: !!c.write, only: c.only, needs: c.needs ?? [], tokens: c.tokens ?? 0 })
 
 /* ---------- runner ---------- */

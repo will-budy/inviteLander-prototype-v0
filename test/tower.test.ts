@@ -136,12 +136,15 @@ test("a new submission is stored, forwarded to Pipedrive (labelled, owned, with 
     assert.equal(tower.slackActive(), true)
     const r = await call("/lead", { questionSet: "senior-living", answers: senior })
     assert.equal(r.status, 200)
-    const posted = tower.slackDemo!.messages[0]!
+    const posted = tower.slackDemo!.messages.find((m) => !m.dmUser)!   // the owner DM is the other message
+    assert.ok(tower.slackDemo!.messages.some((m) => m.dmUser === "U_WILL"), "owner is DMed")
+    assert.match(posted.text, /^<!here> <@U_WILL> /)
     assert.equal(posted.channelName, "leads"); assert.match(posted.text, /Sam Lee/)
     assert.ok(JSON.stringify(posted.blocks).includes("Acme Senior Living") && JSON.stringify(posted.blocks).includes("tower_claim"))
     const row = (await tower.requests()).rows.find((x) => x.person.email === "Sam@Acme.org" || x.person.email === "sam@acme.org")
     assert.ok(row, "lead is in Pipedrive"); assert.equal(row!.answers.organization, "Acme Senior Living")
-    assert.equal(tower.s.deliveries[0]!.status, "sent"); assert.ok(tower.s.deliveries[0]!.permalink)
+    const cd = tower.s.deliveries.find((d) => d.purpose === "channel")!
+    assert.equal(cd.status, "sent"); assert.ok(cd.permalink)
     assert.deepEqual(bag.pd, []); assert.deepEqual(bag.slack, [])
 })
 
@@ -154,10 +157,10 @@ test("rules: track filter, verified-only, and the legacy notifier is used when n
         { id: "c", name: "Disabled", enabled: false, events: ["new"], tracks: [], verifiedOnly: false, channel: sales.id, channelName: sales.name, templateId: "compact" },
     ])
     await call("/lead", { questionSet: "senior-living", answers: senior })
-    assert.deepEqual(tower.slackDemo!.messages.map((m) => m.channelName), ["leads"])
+    assert.deepEqual(tower.slackDemo!.messages.filter((m) => !m.dmUser).map((m) => m.channelName), ["leads"])
     tower.setRules([]); tower.s.deliveries = []
     await call("/lead", { questionSet: "senior-living", answers: { ...senior, email: "other@acme.org" } })
-    assert.equal(tower.slackDemo!.messages.length, 1, "no active rule: tower does not post")
+    assert.equal(tower.slackDemo!.messages.filter((m) => !m.dmUser).length, 1, "no active rule: tower does not post")
 })
 
 test("delivery recovery: joins a channel the bot isn't in, retries after a rate limit, logs failures and retries on demand", async () => {
@@ -167,13 +170,14 @@ test("delivery recovery: joins a channel the bot isn't in, retries after a rate 
     tower.setRules([{ id: "r", name: "r", enabled: true, events: ["new"], tracks: [], verifiedOnly: false, channel: sen.id, channelName: sen.name, templateId: "senior-default" }])
     tower.slackDemo!.throttleNext(1)
     await call("/lead", { questionSet: "senior-living", answers: senior })
-    assert.equal(tower.s.deliveries[0]!.status, "sent"); assert.equal(tower.s.deliveries[0]!.attempts, 1)
+    const chan = () => tower.s.deliveries.find((d) => d.purpose === "channel")!
+    assert.equal(chan().status, "sent"); assert.equal(chan().attempts, 1)
     assert.equal(tower.slackDemo!.channels.find((c) => c.id === sen.id)!.is_member, true)
     // a missing channel: failure is recorded, the request is not lost, retry works once fixed
     tower.setRules([{ id: "bad", name: "bad", enabled: true, events: ["new"], tracks: [], verifiedOnly: false, channel: "CNOPE", channelName: "gone", templateId: "senior-default" }])
     const r = await call("/lead", { questionSet: "senior-living", answers: { ...senior, email: "two@acme.org" } })
     assert.equal(r.status, 200)
-    const failed = tower.s.deliveries[0]!
+    const failed = chan()
     assert.equal(failed.status, "failed"); assert.equal(failed.error, "channel_not_found")
     failed.channel = tower.slackDemo!.channels[0]!.id
     const retried = await tower.retry(failed.id)

@@ -10,7 +10,7 @@ const PAGES = [
     "reference/interaction-payloads/block_actions-payload",
     "reference/methods/apps.connections.open", "reference/methods/auth.test", "reference/methods/chat.delete", "reference/methods/chat.getPermalink",
     "reference/methods/chat.postEphemeral", "reference/methods/chat.postMessage", "reference/methods/chat.update", "reference/methods/conversations.info",
-    "reference/methods/conversations.join", "reference/methods/conversations.list", "reference/methods/conversations.members", "reference/methods/users.lookupByEmail", "reference/methods/users.info",
+    "reference/methods/conversations.join", "reference/methods/conversations.list", "reference/methods/conversations.members", "reference/methods/users.lookupByEmail", "reference/methods/users.info", "reference/methods/conversations.open", "reference/methods/users.list", "reference/scopes/im.write",
     "reference/scopes/channels.join", "reference/scopes/connections.write", "reference/scopes/users.read", "reference/scopes/users.read.email", "reference/scopes/channels.read", "reference/scopes/chat.write", "reference/scopes/chat.write.public", "reference/scopes/groups.read",
 ]
 const OUT = process.argv[2] ?? "docs/slack/_sources"

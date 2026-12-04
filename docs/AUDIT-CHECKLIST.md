@@ -11,6 +11,8 @@ Run id: ________  Tier: offline / live  Account tag: sandbox / production  Date:
 - [ ] "Left over records" is 0
 - [ ] Golden examples stage (9) passes: fakes match the docs' responses, errors, `block_actions`, Socket Mode envelopes, Block Kit keys and webhook v2 payload
 - [ ] Strict checks pass (read-only token, 429, 5xx, network loss, missing scope, not_in_channel, invalid_auth)
+- [ ] Automation stage (10) passes: routing + owner DM, repeat threads, reminders/escalation, digest, Pipedrive events (poll + webhook, echo and retry dedupe)
+- [ ] Automation tab: default routing is `@here` + owner mention + owner DM; the escalation target `el-jefe` is a placeholder until a real Slack user/email is set; the live DM/mention/webhook paths are listed as unverified in the ledger until run against a real workspace
 
 ## B. Safety and data handling
 - [ ] Export contains no tokens (`xoxb-`, `xapp-`, API token, 40-hex keys) - grep the Markdown/JSON

@@ -93,7 +93,7 @@ export function createApp(d: Deps) {
     async function notify(r: InviteRequest, kind: "new" | "updated", what: string) {
         if (d.tower?.slackActive()) {
             const out = await d.tower.onRequest(r, r.crm, kind)
-            if (out.some((x) => x.status === "failed")) throw new Error("tower delivery failed")
+            if (out.some((x) => x.status === "failed" && x.purpose !== "dm")) throw new Error("tower delivery failed")
         } else if (kind === "new") await d.notifier.newRequest(r, r.crm)
         else await d.notifier.requestUpdated(r, r.crm, what)
     }
@@ -170,6 +170,11 @@ export function createApp(d: Deps) {
     })
 
     if (d.tower) app.route("/api/tower", towerRoutes(d.tower))
+    // Pipedrive webhook receiver: reachable from outside (tunnel), so it is not behind the tower's localhost guard; it needs HTTP basic auth.
+    if (d.tower) app.post("/api/webhooks/pipedrive", async (c) => {
+        const r = await d.tower!.automation.receiveWebhook(c.req.header("authorization"), await c.req.json().catch(() => null))
+        return c.json(r.body, r.status as 200 | 400 | 401 | 404)
+    })
 
     if (d.devRoutes) {
         app.get("/api/dev/outbox", (c) => c.json({ events: d.outbox?.list() ?? [] }))

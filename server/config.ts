@@ -48,7 +48,7 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     const store = new JsonFileStore(env.DATA_FILE ?? ".data/requests.json")
     const towerOn = env.TOWER ? env.TOWER === "on" : !production
     const tower = towerOn ? new Tower({ store, file: env.TOWER_FILE ?? ".data/tower.json" }) : undefined
-    if (tower) { crmImpl = tower.dynamicCrm(crmImpl); void tower.restore() }
+    if (tower) { crmImpl = tower.dynamicCrm(crmImpl); void tower.restore().then(() => tower.automation.start()) }
 
     const devRoutes = env.ENABLE_DEV_ROUTES ? env.ENABLE_DEV_ROUTES !== "0" : !production
     return {

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react"
 import { Requests } from "./Requests.tsx"
 import { ModeToggle, Validation, type ValMode } from "./Validation.tsx"
 import { SlackTab } from "./Slack.tsx"
+import { AutomationTab } from "./Automation.tsx"
 import { Chip, Toast, errText, t, useToast, useTowerState, when, type PdView } from "./shared.tsx"
 
-type Tab = "requests" | "setup" | "slack"
+type Tab = "requests" | "setup" | "slack" | "automation"
 
 export function Tower() {
     const { state, refresh } = useTowerState()
@@ -31,11 +32,12 @@ export function Tower() {
                 <>
                     {!pd.connected && <div className="tw-banner" role="status"><span>Not connected to Pipedrive. You can look around; tables are empty until you connect real credentials or use demo data.</span><span className="tw-grow" /><button className="tw-btn primary" onClick={() => setModal(true)}>Connect Pipedrive…</button><button className="tw-btn" onClick={() => t("/pipedrive/connect", { demo: true }).then(() => { toast.ok("Demo data loaded"); refresh() }).catch(toast.err)}>Use demo data</button></div>}
                     <nav className="tw-tabs" role="tablist">
-                        {(["requests", "setup", "slack"] as Tab[]).map((x) => <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? "on" : undefined} onClick={() => go(x)}>{x === "requests" ? "Requests" : x === "setup" ? "Pipedrive setup" : "Slack alerts"}</button>)}
+                        {(["requests", "setup", "slack", "automation"] as Tab[]).map((x) => <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? "on" : undefined} onClick={() => go(x)}>{x === "requests" ? "Requests" : x === "setup" ? "Pipedrive setup" : x === "slack" ? "Slack alerts" : "Automation"}</button>)}
                     </nav>
                     {tab === "requests" && (pd.connected ? <Requests slack={state.slack} onToast={toast} onChanged={refresh} /> : <EmptyRequests onConnect={() => setModal(true)} />)}
                     {tab === "setup" && (pd.connected ? <Setup pd={pd} onToast={toast} refresh={refresh} /> : <SetupPreview onConnect={() => setModal(true)} />)}
                     {tab === "slack" && <SlackTab slack={state.slack} onToast={toast} refresh={refresh} />}
+                    {tab === "automation" && <AutomationTab slack={state.slack} onToast={toast} refresh={refresh} />}
                 </>
             )}
             {modal && <ConnectModal onClose={() => setModal(false)} onToast={toast} refresh={refresh} />}

@@ -57,6 +57,30 @@ export function towerRoutes(t: Tower) {
     }))
     app.get("/slack/demo-feed", (c) => c.json({ messages: t.slackDemo?.messages ?? [], ephemerals: t.slackDemo?.ephemerals ?? [] }))
 
+    /* ---------- Slack automation: routing, repeats, reminders, digest, Pipedrive events ---------- */
+    const A = t.automation
+    app.get("/automation", (c) => c.json({ auto: t.s.auto, tracked: A.tracked(), events: A.eventLog, defaultOwner: A.defaultOwner(), rules: t.s.rules }))
+    app.post("/automation/settings", guard(async (c) => {
+        const b = await body(c), a = t.s.auto!
+        if (b.reminders) { const r = b.reminders; a.reminders = { ...a.reminders, ...r, steps: Array.isArray(r.steps) ? r.steps.map((x: any) => ({ afterMin: Math.max(1, Number(x.afterMin) || 30), action: ["thread", "dm", "escalate"].includes(x.action) ? x.action : "thread" })).sort((x: any, y: any) => x.afterMin - y.afterMin) : a.reminders.steps, hours: { ...a.reminders.hours, ...(r.hours ?? {}) }, escalation: { ...a.reminders.escalation, ...(r.escalation ?? {}) } } }
+        if (b.digest) a.digest = { ...a.digest, ...b.digest }
+        if (b.events) { const e = b.events; if (e.poll) a.events.poll = { ...a.events.poll, ...e.poll, intervalMin: Math.max(1, Number(e.poll.intervalMin) || 5) }; if (Array.isArray(e.rules)) a.events.rules = e.rules }
+        t.save(); return c.json({ auto: a })
+    }))
+    app.get("/automation/people", guard(async (c) => c.json({ people: await A.people(), slackUsers: (await A.listSlackUsers()).filter((u) => !u.deleted && !u.is_bot).map((u) => ({ id: u.id, name: u.real_name || u.name, email: u.profile?.email })) })))
+    app.post("/automation/people/override", guard(async (c) => { const b = await body(c); A.setOverride(Number(b.pdUserId), String(b.slackId ?? "")); return c.json({ ok: true }) }))
+    app.post("/automation/reminders/run", guard(async (c) => c.json({ sent: (await A.remindTick(true)).length, tracked: A.tracked() })))
+    app.get("/automation/digest/preview", guard(async (c) => c.json(await A.digestRun({ preview: true }))))
+    app.post("/automation/digest/send", guard(async (c) => { const r = await A.digestRun({ force: true }); return c.json({ delivery: r.delivery ? { ...r.delivery, data: undefined } : undefined, text: r.text }) }))
+    app.post("/automation/poll", guard(async (c) => { const b = await body(c); if (b.reset) A.resetPolling(); return c.json(await A.poll({ force: true })) }))
+    app.post("/automation/events/inject", guard(async (c) => { // demo/testing: push a normalized event through the same dispatcher
+        if (!t.pdDemo) return c.json({ error: "injection is demo-only" }, 400)
+        const b = await body(c); return c.json({ delivered: (await A.onEvent({ id: `inject:${crypto.randomUUID()}`, source: "poll", kind: b.kind, entity: b.entity ?? "lead", entityId: b.entityId ?? 1, title: String(b.title ?? "Injected event"), ownerId: b.ownerId ?? null, changes: b.changes ?? [], at: new Date().toISOString() })).length })
+    }))
+    app.get("/automation/webhook", guard(async (c) => c.json({ webhook: { ...t.s.auto!.events.webhook, password: undefined, hasPassword: !!t.s.auto!.events.webhook.password }, remote: t.pd && !t.pdDemo ? await A.webhookList() : [] })))
+    app.post("/automation/webhook/create", guard(async (c) => c.json(await A.webhookCreate(String((await body(c)).url ?? "")))))
+    app.post("/automation/webhook/delete", guard(async (c) => { await A.webhookDelete(); return c.json({ ok: true }) }))
+
     /* ---------- validation testing suite ---------- */
     const v = new ValidationService(t, t.stateFile ? t.stateFile.replace(/tower\.json$/, "validation-runs.json") : undefined)
     const vnum = (x: string | undefined) => (x ? Number(x) : undefined)

@@ -1,5 +1,5 @@
 {
- "count": 13,
+ "count": 15,
  "methods": [
   {
    "method": "apps.connections.open",
@@ -175,6 +175,23 @@
    "source": "https://docs.slack.dev/reference/methods/conversations.members"
   },
   {
+   "method": "conversations.open",
+   "http": "POST",
+   "tier": "t3",
+   "botScopes": [
+    "channels:manage",
+    "groups:write",
+    "im:write",
+    "mpim:write"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded",
+    "application/json"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/conversations.open"
+  },
+  {
    "method": "users.info",
    "http": "GET",
    "tier": "t4",
@@ -186,6 +203,19 @@
    ],
    "required": [],
    "source": "https://docs.slack.dev/reference/methods/users.info"
+  },
+  {
+   "method": "users.list",
+   "http": "GET",
+   "tier": "t2",
+   "botScopes": [
+    "users:read"
+   ],
+   "contentTypes": [
+    "application/x-www-form-urlencoded"
+   ],
+   "required": [],
+   "source": "https://docs.slack.dev/reference/methods/users.list"
   },
   {
    "method": "users.lookupByEmail",

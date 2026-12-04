@@ -118,17 +118,18 @@ export async function listUsers(c: PipedriveClient): Promise<PdUser[]> {
 }
 
 export async function listRequests(c: PipedriveClient, m: Mapping | undefined, opts: { includeArchived?: boolean; updatedSince?: string } = {}): Promise<{ rows: RequestRow[]; users: PdUser[] }> {
-    const page = async (path: string) => {
+    const page = async (path: string, since?: string) => {
         const out: any[] = []; let start = 0
         for (;;) {
-            const r = await c.call<any[]>("GET", path, { query: { limit: 100, start, updated_since: opts.updatedSince } })
+            const r = await c.call<any[]>("GET", path, { query: { limit: 100, start, updated_since: since } })
             out.push(...(r.data ?? []))
             if (!r.extra?.more_items_in_collection) break
             start += 100
         }
         return out
     }
-    const leads = [...(await page("/api/v1/leads")), ...(opts.includeArchived ? await page("/api/v1/leads/archived") : [])]
+    // updated_since is documented for GET /leads only; GET /leads/archived has no such filter, so it is always read in full.
+    const leads = [...(await page("/api/v1/leads", opts.updatedSince)), ...(opts.includeArchived ? await page("/api/v1/leads/archived") : [])]
     const ours = m ? new Set(Object.values(m.labelIds)) : null
     const labelName = m ? Object.fromEntries(Object.entries(m.labelIds).map(([k, v]) => [v, TRACK_LABELS[k as keyof typeof TRACK_LABELS]])) : {}
     // Ours = carries one of our labels, or (older leads created before setup) the adapter's title prefix.
