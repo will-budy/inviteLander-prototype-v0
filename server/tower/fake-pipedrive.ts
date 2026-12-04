@@ -1,6 +1,7 @@
 /* An in-memory stand-in for the Pipedrive endpoints the tower uses, as a fetch implementation. The real client code
    runs against it unchanged (demo mode, tests). It only knows documented endpoints; anything else is a 404 so a wrong
    call fails loudly. Response shapes follow docs/pipedrive/index/endpoints.json. */
+import { pdEndpoint } from "../validation/docs.ts"
 type Json = Record<string, any>
 export function fakePipedrive(opts: {
     domain?: string; latency?: number
@@ -25,7 +26,16 @@ export function fakePipedrive(opts: {
     const reply = (status: number, body: Json) => new Response(JSON.stringify(body), {
         status, headers: { "content-type": "application/json", "x-ratelimit-limit": "20", "x-ratelimit-remaining": "19", "x-daily-requests-left": String(--dailyLeft) },
     })
-    const ok = (data: unknown, extra?: Json, status = 200) => reply(status, { success: true, data, ...(extra ? { additional_data: extra } : {}) })
+    /* Schema-complete: every documented response property is present (null when the fake has no value), so code is
+       never tested against a thinner response than the real API sends. Source: responseData in docs/pipedrive/index. */
+    let cur = { method: "GET", path: "/" }
+    const fill = (data: unknown): unknown => {
+        const props: string[] = (pdEndpoint(cur.method, cur.path)?.responseData as { properties?: string[] } | undefined)?.properties ?? []
+        if (!props.length) return data
+        const one = (o: unknown) => (o && typeof o === "object" && !Array.isArray(o) ? { ...Object.fromEntries(props.map((k) => [k, null])), ...(o as Json) } : o)
+        return Array.isArray(data) ? data.map(one) : one(data)
+    }
+    const ok = (data: unknown, extra?: Json, status = 200) => reply(status, { success: true, data: fill(data), ...(extra ? { additional_data: extra } : {}) })
     const err = (status: number, error: string) => reply(status, { success: false, error })
     const page = (rows: Json[], q: URLSearchParams) => {
         const start = Number(q.get("start") ?? 0), limit = Number(q.get("limit") ?? 100)
@@ -36,7 +46,7 @@ export function fakePipedrive(opts: {
         if (opts.latency) await new Promise((r) => setTimeout(r, opts.latency))
         const u = new URL(url), method = String(init.method ?? "GET"), path = u.pathname, q = u.searchParams
         const headers = (init.headers ?? {}) as Record<string, string>
-        calls++
+        calls++; cur = { method, path }
         const injected = opts.inject?.(method, path, calls); if (injected) return injected
         if (!headers["x-api-token"] || headers["x-api-token"] === "bad-token") return err(401, "unauthorized access")
         if (opts.restrict === "read-only" && method !== "GET") return err(403, "You do not have permission to perform this action")

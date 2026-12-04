@@ -34,7 +34,7 @@ Open **http://localhost:5273**. In fake SMS mode the verification code is always
 
 ## 6. Run the validation suite (offline)
 Click **Validation testing suite** in the headline toggle (`/?view=tower&mode=validation`) → **Offline & demo** → **Run all checks**.
-Expected: all pass, 1 `manual` (webhook receiver; Socket click is skipped offline). Any fail or warn is a bug in this repo: copy the Markdown export (failures only) and fix before continuing.
+Expected: all pass (stages 0–9, including **Golden examples**, the docs' own payloads replayed against our code), 1 `manual` (webhook receiver; Socket click is skipped offline). Any fail or warn is a bug in this repo: copy the Markdown export (failures only) and fix before continuing.
 
 Agents can run the same thing headless:
 ```bash

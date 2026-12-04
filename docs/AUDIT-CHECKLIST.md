@@ -9,6 +9,7 @@ Run id: ________  Tier: offline / live  Account tag: sandbox / production  Date:
 - [ ] Offline run: 0 fail, 0 warn; only expected `manual`/`skip` steps
 - [ ] No "docs: mismatch" calls except the deliberate probe in `strict.pd-faults`
 - [ ] "Left over records" is 0
+- [ ] Golden examples stage (9) passes: fakes match the docs' responses, errors, `block_actions`, Socket Mode envelopes, Block Kit keys and webhook v2 payload
 - [ ] Strict checks pass (read-only token, 429, 5xx, network loss, missing scope, not_in_channel, invalid_auth)
 
 ## B. Safety and data handling

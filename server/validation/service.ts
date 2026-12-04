@@ -79,7 +79,7 @@ export class ValidationService {
         const domain = this.t.pd.creds.companyDomain
         if (o.confirm?.domain?.trim().toLowerCase() !== domain.toLowerCase()) throw new Error(`Type the company domain "${domain}" to confirm that this run writes marker records to that account.`)
         if (this.t.envTag === "production" && !o.confirm?.production) throw new Error("This account is tagged production. Confirm again, or reconnect it tagged sandbox. Marker records are cleaned up, but setup stages create labels and custom fields.")
-        const stages = o.stages ?? STAGES.map((s) => s.n).filter((n) => n !== 8)
+        const stages = o.stages ?? STAGES.map((s) => s.n).filter((n) => n < 8)
         const est = CHECKS.filter((c) => stages.includes(c.stage) && (!o.checks || o.checks.includes(c.id)) && c.only !== "offline").reduce((a, c) => a + (c.tokens ?? 0), 0)
         const left = this.t.pd.meter.dailyLeft
         if (left != null && est > left * 0.1) throw new Error(`Estimated ${est} tokens is more than 10% of today's remaining budget (${left}). Run fewer stages or wait for the reset.`)

@@ -100,7 +100,7 @@ export function Validation({ tower, refreshTower }: { tower: TowerState; refresh
                     </div>
                 )}
                 <div className="tw-stages">
-                    {cat.stages.filter((s) => (live ? s.n !== 8 : true)).map((s) => (
+                    {cat.stages.filter((s) => (live ? s.n < 8 : true)).map((s) => (
                         <button key={s.n} className={`tw-stage ${stageStatus(s.n) ?? ""}`} disabled={busy || locked || (live && s.n === 5 ? false : false)} title={s.live} onClick={() => void execute([s.n])}>
                             <span className="tw-stage-n">{s.n}</span><span>{s.name}</span>{stageStatus(s.n) && <span className="tw-stage-s">{ICON[stageStatus(s.n)!]}</span>}
                         </button>

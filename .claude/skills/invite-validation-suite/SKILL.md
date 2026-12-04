@@ -14,6 +14,9 @@ Open **Control tower → "Validation testing suite"** (headline toggle, or `/?vi
 - `service.ts`: tiers, safety gates, run history (`.data/validation-runs.json`, last 20), assumptions ledger (`ASSUMPTIONS`), capabilities, fake-vs-live compare, fixture promotion, orphan sweeper.
 - `report.ts`: Markdown / JSON / cURL exports.
 
+## Golden examples (stage 9, offline)
+`golden.ts` replays the JSON examples printed in the crawled docs against our code, reading `docs/*/_sources` at run time (a docs refresh changes the expectations). `lenientJson` tolerates placeholders (`<x>`, `( the object data )`), elisions, `//` comments and the docs' own typos. Groups: Slack response shapes vs the fake, every documented Slack error as `SlackError` + classified, the `block_actions` payload driving a real Claim, Socket Mode hello/disconnect/envelope/ack, Block Kit keys we emit vs keys the docs show, Pipedrive webhook v2 payload through `server/tower/webhook.ts`, schema-completeness of the Pipedrive fake (`responseData` property lists), and sent request values vs documented enums/required fields. They prove structure, not live behavior. The Pipedrive fake fills every documented response property (null when it has no value) so code is never tested against thinner responses than the real API sends.
+
 ## Tiers
 - **Offline & demo**: fresh in-memory fakes per run, no credentials. Same check bodies as live, plus strict mode (read-only token, 429, 5xx, network loss, missing scope, not_in_channel).
 - **Live**: locked until real Pipedrive credentials are connected (demo data does not count). Gates: typed company domain, second confirmation when tagged production, budget guard (estimated tokens must be under 10% of `x-daily-requests-left`), 120 ms call spacing. Writes only touch `[VT <runId>]` marker records, deleted in a `finally` (`pdCleanup`); anything left is listed as an orphan and removable with the sweeper (`[VT ` prefix).

@@ -37,7 +37,7 @@ const clip = (v: unknown) => { const s = JSON.stringify(v); return s && s.length
 export function classify(integration: Integration, status: number, slackError?: string): ErrorClass {
     if (integration === "slack" && slackError) {
         if (/^(invalid_auth|not_authed|token_revoked|token_expired|account_inactive)$/.test(slackError)) return "auth"
-        if (/^(missing_scope|not_allowed_token_type|no_permission|restricted_action|access_denied|not_in_channel|is_archived)$/.test(slackError)) return "permission"
+        if (/^(missing_scope|not_allowed_token_type|no_permission|restricted_action|access_denied|not_in_channel|is_archived|user_not_in_channel|cant_update_message|cant_delete_message|edit_window_closed|cannot_reply_to_message)$/.test(slackError)) return "permission"
         if (slackError === "ratelimited") return "rate-limit"
         if (/_not_found$|^users_not_found$/.test(slackError)) return "not-found"
         if (/^(invalid_|no_text|msg_too_long|too_many|missing_)/.test(slackError)) return "validation"

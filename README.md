@@ -84,6 +84,7 @@ The headline toggle **Invite requests · control tower | Validation testing suit
 
 - **Offline & demo** runs every check against the in-memory Pipedrive and Slack fakes with no credentials: reads, setup, a full lead lifecycle on marker records, Slack post/update/delete, Socket Mode envelopes, and strict mode (restricted scopes, 429, 5xx, network loss). Every call is verified against the crawled docs.
 - **Live (with credentials)** is locked until a real Pipedrive account is connected, then runs the same checks against it in stages, behind a typed-domain confirmation, a production second confirmation and a token-budget guard. Writes only touch `[VT <run>]` marker records and are cleaned up.
+- **Golden examples** (offline stage 9) replay the JSON examples printed in the Pipedrive/Slack docs against our handlers, parsers and fakes.
 - Results group by stage, integration or feature, expand/collapse per check and step, and copy as Markdown, JSON or cURL (tokens always redacted, emails/phones masked by default). Also: call log, assumptions ledger, capabilities matrix, fake-vs-live comparison, fixture promotion and an orphan sweeper.
 
 Details: [.claude/skills/invite-validation-suite](.claude/skills/invite-validation-suite/SKILL.md).

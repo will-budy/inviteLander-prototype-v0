@@ -14,6 +14,7 @@ import { pipedriveCrm } from "../adapters/pipedrive.ts"
 import { classify, type CallRecorder } from "./recorder.ts"
 import { verdictPipedrive } from "./docs.ts"
 import type { InviteRequest } from "../types.ts"
+import { GOLDEN } from "./golden.ts"
 
 export type Status = "pass" | "fail" | "warn" | "skip" | "manual"
 export type Tier = "offline" | "live"
@@ -56,6 +57,7 @@ export const STAGES = [
     { n: 6, name: "End to end", live: "Adapter lead → Slack message → cleanup" },
     { n: 7, name: "Webhooks", live: "Read + dry-run body (receiver needs a public URL)" },
     { n: 8, name: "Strict fakes", live: "Offline only: restricted scopes, 429, 5xx, network loss" },
+    { n: 9, name: "Golden examples", live: "Offline only: payloads printed in the Pipedrive/Slack docs replayed against our code" },
 ] as const
 
 export const sampleAnswers = (setId: string): Record<string, string | string[]> => {
@@ -358,6 +360,10 @@ export const CHECKS: CheckDef[] = [
         })
     } },
 ]
+/* ---- 9 golden examples (see golden.ts): one step per example group ---- */
+CHECKS.push({ id: "golden.docs", stage: 9, integration: "app", feature: "Docs fidelity", title: "Docs' own examples replayed against our code", ref: "docs/pipedrive + docs/slack _sources", only: "offline", run: async (env, step) => {
+    for (const g of GOLDEN) await step(g.id, g.title, async () => g.run({ records: env.rec.records.filter((r) => r.runId === env.runId) }))
+} })
 export const checkMeta = (c: CheckDef) => ({ id: c.id, stage: c.stage, integration: c.integration, feature: c.feature, title: c.title, ref: c.ref, write: !!c.write, only: c.only, needs: c.needs ?? [], tokens: c.tokens ?? 0 })
 
 /* ---------- runner ---------- */
@@ -371,7 +377,7 @@ const blank = (): Record<Status, number> => ({ pass: 0, fail: 0, warn: 0, skip: 
 
 export async function executeRun(o: RunOptions): Promise<RunRecord> {
     const runId = Date.now().toString(36) + randomUUID().slice(0, 4)
-    const stages = o.stages ?? STAGES.map((s) => s.n).filter((n) => (o.tier === "live" ? n !== 8 : true))
+    const stages = o.stages ?? STAGES.map((s) => s.n).filter((n) => (o.tier === "live" ? n < 8 : true))
     const run: RunRecord = { id: runId, tier: o.tier, startedAt: new Date().toISOString(), envTag: o.envTag, stages, target: o.tier === "live" ? `${o.pdCreds.companyDomain}.pipedrive.com` : "in-memory fakes", checks: [], summary: blank(), calls: 0, tokens: 0, callSummaries: [], orphans: [], refs: [] }
     const env: Env = {
         tier: o.tier, runId, marker: `[VT ${runId}]`, rec: o.rec, pd: new PipedriveClient(o.pdCreds, o.rec.wrap(o.pdFetch, "pipedrive")), pdFetch: o.rec.wrap(o.pdFetch, "pipedrive"),
