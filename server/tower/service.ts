@@ -269,7 +269,8 @@ export class Tower {
         }
         const t = await c.authTest()
         this.slack = c; this.slackInfo = { team: t.team, bot: t.user }
-        this.s.slack = { botToken: c.token, appToken: a.appToken?.trim() || undefined, signingSecret: a.signingSecret?.trim() || this.s.slack?.signingSecret, demo: !!a.demo }; this.s.remember = this.s.remember || !!a.remember
+        const prev = this.s.slack && !this.s.slack.demo && !a.demo ? this.s.slack : undefined   // a re-install (OAuth gives only a bot token) keeps the Socket Mode token and signing secret
+        this.s.slack = { botToken: c.token, appToken: a.appToken?.trim() || prev?.appToken, signingSecret: a.signingSecret?.trim() || this.s.slack?.signingSecret, demo: !!a.demo }; this.s.remember = this.s.remember || !!a.remember
         this.socket?.stop(); this.socket = undefined; this.socketStatus = "off"
         if (this.s.slack.appToken && !a.demo) await this.startSocket()
         this.save()

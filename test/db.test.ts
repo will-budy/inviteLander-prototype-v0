@@ -31,7 +31,7 @@ test("secrets: AES-GCM round trip, tamper and wrong-key detection, legacy plaint
     const k = loadKey({ SESSION_SECRET: "x".repeat(32) }), sealed = seal("xoxb-secret", k)
     assert.ok(sealed.startsWith("enc:v1:") && !sealed.includes("xoxb")); assert.equal(open(sealed, k), "xoxb-secret"); assert.equal(open("plain", k), "plain")
     assert.throws(() => open(sealed, loadKey({ SESSION_SECRET: "y".repeat(32) }))); assert.throws(() => open(sealed.slice(0, -4) + "AAAA", k))
-    assert.throws(() => loadKey({ NODE_ENV: "production" }), /required/); assert.throws(() => loadKey({ SECRETS_KEY: "AAAA" }), /32 bytes/)
+    assert.throws(() => loadKey({ NODE_ENV: "production" }), /required/); assert.throws(() => loadKey({ NODE_ENV: "production", SESSION_SECRET: "s" }), /SECRETS_KEY is required/); assert.throws(() => loadKey({ SECRETS_KEY: "AAAA" }), /32 bytes/)
 })
 
 test("tower state survives a restart: rules, deliveries, reminders, claims, poll cursor; credentials only with 'remember' and sealed", async () => {

@@ -32,7 +32,7 @@ Credentials go in `.env` (git-ignored) or the host's secret store. Never in the 
 
 ## 4. Before real traffic
 
-- [ ] `NODE_ENV=production`, a long random `SESSION_SECRET`, `ALLOWED_ORIGINS` set to the real page origin.
+- [ ] `NODE_ENV=production`, a long random `SESSION_SECRET` and a separate `SECRETS_KEY`, `TOWER=on`, `PUBLIC_URL` (see [DEPLOY.md](DEPLOY.md)), `ALLOWED_ORIGINS` set to the real page origin.
 - [ ] `ENABLE_DEV_ROUTES` off (the default in production). Confirm `/api/dev/outbox` returns 404.
 - [ ] Replace `JsonFileStore` with durable storage (D1/Postgres) behind the `Store` interface.
 - [ ] Add a retry for requests whose `errors` list is non-empty (CRM/Slack failed after the request was stored).

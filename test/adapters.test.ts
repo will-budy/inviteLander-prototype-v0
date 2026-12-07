@@ -103,5 +103,5 @@ test("config: real providers without credentials fail loudly; production needs a
     assert.throws(() => loadDeps({ NODE_ENV: "production" }), /SESSION_SECRET/)
     const { deps } = loadDeps({ DATA_FILE: ".data/test-config.json" })
     assert.deepEqual(deps.modes, { sms: "fake", crm: "fake", notify: "fake" })
-    assert.equal(loadDeps({ NODE_ENV: "production", SESSION_SECRET: "s", DATA_FILE: ".data/test-config.json" }).deps.devRoutes, false)
+    assert.equal(loadDeps({ NODE_ENV: "production", SESSION_SECRET: "s", SECRETS_KEY: Buffer.alloc(32, 1).toString("base64"), DATA_FILE: ".data/test-config.json" }).deps.devRoutes, false)
 })

@@ -136,3 +136,14 @@ test("previews match what is sent; 'send to me' delivers a labelled test DM to t
     const m = r.tower.slackDemo!.messages[0]!; assert.equal(r.tower.slackDemo!.messages.length, before + 1); assert.match(m.text, /^\[Test\]/); assert.ok(m.dmUser || m.channelName.startsWith("dm-"), m.channelName); assert.match(JSON.stringify(m.blocks), /Test message from the control tower/)
     assert.equal((await r.call("POST", "/tower/config/preview", { kind: "bogus" })).status, 400)
 })
+
+test("re-installing Slack with only a bot token keeps the Socket Mode token and signing secret", async () => {
+    const { MemoryStore } = await import("../server/adapters/store.ts"); const { Tower } = await import("../server/tower/service.ts"); const { fakeSlack } = await import("../server/tower/fake-slack.ts")
+    class WS { onopen: any; onmessage: any; onclose: any; onerror: any; constructor() {} close() {} send() {} }
+    const t = new Tower({ store: new MemoryStore(), fetchImpl: fakeSlack().fetch as typeof fetch, WebSocketImpl: WS })
+    await t.connectSlack({ botToken: "xoxb-1", appToken: "xapp-1-A", signingSecret: "sig", remember: true })
+    await t.connectSlack({ botToken: "xoxb-2", remember: true })   // what the OAuth install callback does
+    assert.equal(t.s.slack!.botToken, "xoxb-2"); assert.equal(t.s.slack!.appToken, "xapp-1-A"); assert.equal(t.s.slack!.signingSecret, "sig")
+    await t.connectSlack({ demo: true }); assert.equal(t.s.slack!.appToken, undefined, "demo never inherits real tokens")
+    t.socket?.stop()
+})

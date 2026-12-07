@@ -3,11 +3,12 @@ import { Chip, t, when, type Delivery, type Rule, type SlackView, type Template 
 
 type Toasts = { ok: (m: string) => void; err: (e: unknown) => void }
 type Channel = { id: string; name: string; is_private: boolean; is_member: boolean }
+const origin = typeof location === "undefined" ? "https://YOUR-PUBLIC-URL" : location.origin
 const MANIFEST = JSON.stringify({
     display_information: { name: "Budy Control Tower" },
     features: { bot_user: { display_name: "Budy Tower", always_online: false } },
-    oauth_config: { scopes: { bot: ["chat:write", "channels:read", "groups:read", "channels:join", "users:read", "users:read.email"] } },
-    settings: { interactivity: { is_enabled: true }, socket_mode_enabled: true, org_deploy_enabled: false, token_rotation_enabled: false },
+    oauth_config: { scopes: { bot: ["chat:write", "channels:read", "groups:read", "channels:join", "users:read", "users:read.email", "im:write"], user: [] }, redirect_urls: [`${origin}/api/slack/oauth/callback`, `${origin}/api/auth/callback`] },
+    settings: { interactivity: { is_enabled: true, request_url: `${origin}/api/slack/interactivity` }, socket_mode_enabled: true, org_deploy_enabled: false, token_rotation_enabled: false },
 }, null, 2)
 
 export function SlackTab({ slack, onToast, refresh }: { slack: SlackView; onToast: Toasts; refresh: () => void }) {
@@ -16,14 +17,15 @@ export function SlackTab({ slack, onToast, refresh }: { slack: SlackView; onToas
 }
 
 function SlackConnect({ onToast, refresh }: { onToast: Toasts; refresh: () => void }) {
-    const [bot, setBot] = useState(""); const [app, setApp] = useState(""); const [remember, setRemember] = useState(false); const [busy, setBusy] = useState(false); const [showManifest, setShowManifest] = useState(false)
-    const go = async (demo: boolean) => { setBusy(true); try { await t("/slack/connect", demo ? { demo: true } : { botToken: bot, appToken: app || undefined, remember }); onToast.ok("Slack connected"); refresh() } catch (e) { onToast.err(e) } finally { setBusy(false) } }
+    const [bot, setBot] = useState(""); const [app, setApp] = useState(""); const [sign, setSign] = useState(""); const [remember, setRemember] = useState(false); const [busy, setBusy] = useState(false); const [showManifest, setShowManifest] = useState(false)
+    const go = async (demo: boolean) => { setBusy(true); try { await t("/slack/connect", demo ? { demo: true } : { botToken: bot, appToken: app || undefined, signingSecret: sign || undefined, remember }); onToast.ok("Slack connected"); refresh() } catch (e) { onToast.err(e) } finally { setBusy(false) } }
     return (
         <div className="tw-panel tw-narrow">
             <h2>Connect Slack</h2>
             <p className="tw-sub">Create a Slack app (from the manifest below), install it to your workspace, then paste its tokens. Tokens stay on this machine's server; the browser never sees them again.</p>
             <label className="tw-f">Bot token<input className="tw-in" type="password" autoComplete="off" placeholder="xoxb-…" value={bot} onChange={(e) => setBot(e.target.value)} /></label>
             <label className="tw-f">App-level token <span className="tw-sub">(optional; enables the Claim / Archive buttons locally via Socket Mode, no public URL needed. Scope: connections:write)</span><input className="tw-in" type="password" autoComplete="off" placeholder="xapp-…" value={app} onChange={(e) => setApp(e.target.value)} /></label>
+            <label className="tw-f">Signing secret <span className="tw-sub">(optional; verifies button clicks sent to <code>/api/slack/interactivity</code> when Socket Mode is not used. Slack app → Basic Information)</span><input className="tw-in" type="password" autoComplete="off" placeholder="signing secret" value={sign} onChange={(e) => setSign(e.target.value)} /></label>
             <label className="tw-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember on this machine (writes <code>.data/tower.json</code>, git-ignored)</label>
             <div className="tw-row"><button className="tw-btn primary" disabled={busy || !bot} onClick={() => go(false)}>{busy ? "Checking…" : "Test & connect"}</button><button className="tw-btn" disabled={busy} onClick={() => go(true)}>Use demo workspace</button><button className="tw-btn" onClick={() => setShowManifest((s) => !s)}>{showManifest ? "Hide" : "Show"} app manifest</button></div>
             {showManifest && <><pre className="tw-pre">{MANIFEST}</pre><button className="tw-btn" onClick={() => navigator.clipboard.writeText(MANIFEST).then(() => onToast.ok("Manifest copied"))}>Copy manifest</button><p className="tw-sub">After creating the app: install it, copy the Bot token (xoxb-), and generate an App-level token with <code>connections:write</code> (xapp-). Invite the bot to private channels; public ones are joined automatically.</p></>}

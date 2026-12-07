@@ -1,4 +1,4 @@
-/* Secrets at rest: AES-256-GCM with a key from SECRETS_KEY (base64, 32 bytes), else derived from SESSION_SECRET, else a
+/* Secrets at rest: AES-256-GCM with a key from SECRETS_KEY (base64, 32 bytes), else (non-production only) derived from SESSION_SECRET, else a
    random key kept in a separate 0600 file (dev only). Sealed values look like "enc:v1:<iv>.<tag>.<ciphertext>". */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -6,6 +6,7 @@ import { dirname } from "node:path"
 
 export function loadKey(env: Record<string, string | undefined>, devKeyFile = ".data/secret.key"): Buffer {
     if (env.SECRETS_KEY) { const k = Buffer.from(env.SECRETS_KEY, "base64"); if (k.length !== 32) throw new Error("SECRETS_KEY must be 32 bytes, base64-encoded (e.g. `openssl rand -base64 32`)"); return k }
+    if (env.NODE_ENV === "production") throw new Error("SECRETS_KEY is required when NODE_ENV=production (32 bytes, base64: `openssl rand -base64 32`). It is separate from SESSION_SECRET so rotating sessions never makes stored tokens unreadable")
     if (env.SESSION_SECRET) return scryptSync(env.SESSION_SECRET, "invite-tower-secrets-v1", 32)
     if (env.NODE_ENV === "production") throw new Error("SECRETS_KEY (or SESSION_SECRET) is required when NODE_ENV=production")
     if (existsSync(devKeyFile)) return Buffer.from(readFileSync(devKeyFile, "utf8").trim(), "base64")
