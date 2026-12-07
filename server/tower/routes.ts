@@ -50,7 +50,7 @@ export function towerRoutes(t: Tower) {
     app.post("/slack/test", guard(async (c) => { const b = await body(c); return c.json({ delivery: await t.sendTest(b.channel, b.templateId, b.leadId) }) }))
     app.post("/slack/resend", guard(async (c) => { const b = await body(c); return c.json({ delivery: await t.resend(b.leadId, b.channel, b.templateId) }) }))
     app.get("/slack/deliveries", (c) => c.json({ deliveries: t.s.deliveries.map(({ data, ...d }) => d) }))
-    app.post("/slack/deliveries/retry", guard(async (c) => c.json({ delivery: await t.retry((await body(c)).id) })))
+    app.post("/slack/deliveries/retry", guard(async (c) => c.json({ delivery: await t.retryAny((await body(c)).id) })))
     app.post("/slack/simulate-click", guard(async (c) => {
         if (!t.slackDemo) return c.json({ error: "simulation is demo-only" }, 400)
         const b = await body(c); await t.simulateClick(b.id, b.action === "tower_archive" ? "tower_archive" : "tower_claim", b.user); return c.json({ ok: true })

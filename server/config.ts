@@ -7,6 +7,8 @@ import { loadKey } from "./secrets.ts"
 import { twilioVerifier } from "./adapters/twilio.ts"
 import type { Deps } from "./app.ts"
 import { Tower } from "./tower/service.ts"
+import { JobQueue } from "./outbox.ts"
+import { Runtime } from "./worker.ts"
 
 type Env = Record<string, string | undefined>
 
@@ -50,15 +52,19 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     const db = new Db(env.DB_FILE ?? ".data/app.db")
     const store = new SqliteStore(db, env.DATA_FILE ?? ".data/requests.json")   // an old requests.json is imported once
     const towerOn = env.TOWER ? env.TOWER === "on" : !production
-    const tower = towerOn ? new Tower({ store, db, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env) }) : undefined
-    if (tower) { crmImpl = tower.dynamicCrm(crmImpl); void tower.restore().then(() => tower.automation.start()) }
+    const queue = new JobQueue(db)
+    const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env) }) : undefined
+    if (tower) crmImpl = tower.dynamicCrm(crmImpl)
+    const runtime = new Runtime({ db, store, crm: crmImpl, notifier, tower, log: (m, e) => console.error(`[invite-api] ${m}`, e ?? "") })
+    if (tower) void tower.restore().then(() => runtime.start())
+    else runtime.start()
 
     const devRoutes = env.ENABLE_DEV_ROUTES ? env.ENABLE_DEV_ROUTES !== "0" : !production
     return {
         port: Number(env.PORT ?? 8873),
         deps: {
             sms: smsImpl, crm: crmImpl, notifier, tower,
-            store,
+            store, runtime,
             secret,
             allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5273").split(",").map((s) => s.trim()).filter(Boolean),
             modes: { sms: sms === "fake" ? "fake" : "live", crm: crm === "fake" ? "fake" : "live", notify: notify === "fake" ? "fake" : "live" },

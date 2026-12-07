@@ -4,6 +4,7 @@
 import { MemoryStore } from "../adapters/store.ts"
 import type { InviteRequest } from "../types.ts"
 import { Tower } from "../tower/service.ts"
+import { SlackError } from "../tower/slack.ts"
 import { postWithRecovery } from "../tower/slack.ts"
 import { buildMessage, sampleData } from "../tower/messages.ts"
 import { skip, warn, type CheckDef, type Env } from "./suite.ts"
@@ -65,8 +66,8 @@ export const AUTOMATION_CHECKS: CheckDef[] = [
         const { r, crm } = await k.req("Ra"); await k.tower.onRequest(r, crm, "new"); k.advance(31)
         await step("retry", "A failed send does not burn the reminder step", async () => {
             const real = k.tower.slack!.post.bind(k.tower.slack!); let fail = true
-            k.tower.slack!.post = (async (...a: Parameters<typeof real>) => { if (fail) throw new Error("boom"); return real(...a) }) as typeof real
-            await A.remindTick(); must(A.a.remind[crm.id]!.sent.length === 0, "step marked sent after a failure"); fail = false; await A.remindTick(); must(A.a.remind[crm.id]!.sent.length === 1, "not retried")
+            k.tower.slack!.post = (async (...a: Parameters<typeof real>) => { if (fail) throw new SlackError("chat.postMessage", "channel_not_found"); return real(...a) }) as typeof real
+            await A.remindTick(); must(A.a.remind[crm.id]!.sent.length === 0, "step marked sent after a permanent failure"); fail = false; await A.remindTick(); must(A.a.remind[crm.id]!.sent.length === 1, "not retried")
         })
         await step("cap", "Daily DM cap skips with an explanation", async () => {
             A.a.limits.dmPerDay = 1; const a = await k.req("Sy"); const b = await k.req("Ty"); await k.tower.onRequest(a.r, a.crm, "new"); const out = await k.tower.onRequest(b.r, b.crm, "new")

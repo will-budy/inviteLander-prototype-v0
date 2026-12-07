@@ -7,6 +7,7 @@ import { FAKE_CODE, type Outbox } from "./adapters/fake.ts"
 import { RateLimiter } from "./ratelimit.ts"
 import { signToken, verifyToken } from "./token.ts"
 import type { Crm, InviteRequest, Notifier, SmsVerifier, Store } from "./types.ts"
+import type { Syncer } from "./worker.ts"
 
 import type { Tower } from "./tower/service.ts"
 import { towerRoutes } from "./tower/routes.ts"
@@ -25,6 +26,8 @@ export type Deps = {
     /** present only when something is faked; powers the dev console */
     outbox?: Outbox
     devRoutes: boolean
+    /** Durable outbox: when present, CRM + Slack work for a request is a retryable job instead of one inline attempt. */
+    runtime?: Syncer
     now?: () => number
 }
 
@@ -108,6 +111,7 @@ export function createApp(d: Deps) {
             ? { ...existing, answers: base.answers, source, updatedAt: ts, errors: [], ...(base.phone ? { phone: base.phone } : {}) }
             : { id: crypto.randomUUID(), key: base.key, phone: base.phone, verified: base.verified, createdAt: ts, updatedAt: ts, source, answers: base.answers }
         await d.store.put(r)
+        if (d.runtime) return { r: await d.runtime.syncNow(r, existing ? "updated" : "new", "answers resubmitted"), duplicate: !!existing }
         try {
             if (existing?.crm) await d.crm.updateLead(existing.crm, r)
             else { r.crm = await d.crm.createLead(r); await d.store.put(r) }
@@ -163,6 +167,7 @@ export function createApp(d: Deps) {
         if (!name && !email) return c.json({ ok: true })
         const next: InviteRequest = { ...r, ...(name ? { name } : {}), ...(email ? { email } : {}), updatedAt: new Date(now()).toISOString() }
         await d.store.put(next)
+        if (d.runtime) { await d.runtime.syncNow(next, "updated", "contact details added"); return c.json({ ok: true }) }
         try { if (next.crm) await d.crm.updateLead(next.crm, next) } catch (e) { log("crm failed", e); (next.errors ??= []).push("crm") }
         try { await notify(next, "updated", "contact details added") } catch (e) { log("notify failed", e); (next.errors ??= []).push("notify") }
         if (next.errors?.length) await d.store.put(next)

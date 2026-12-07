@@ -7,6 +7,7 @@ import type { Tower, Delivery, Rule } from "./service.ts"
 import { buildMessage, esc, fromRow, sampleData, withOutcome, type NotifyData, type Template } from "./messages.ts"
 import { PipedriveError, listRequests, listUsers, type RequestRow } from "./pipedrive.ts"
 import { SlackError, postWithRecovery, type SlackUser } from "./slack.ts"
+import { classifyFailure } from "../outbox.ts"
 import { WebhookError, parseWebhookEvent, type WebhookEvent } from "./webhook.ts"
 
 /* ---------- settings ---------- */
@@ -178,9 +179,28 @@ export class Automation {
             if (!this.t.slack) throw new Error("Slack is not connected")
             const r = await postWithRecovery(this.t.slack, o.channel, o.text, o.blocks, undefined, o.thread ? { thread_ts: o.thread } : {})
             d.status = "sent"; d.ts = r.ts; d.channel = r.channel
-        } catch (e) { d.status = "failed"; d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e) }
+        } catch (e) {
+            const c = classifyFailure(e); d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e)
+            d.blocks = o.blocks; d.text = o.text   // keep what is needed to resend
+            d.status = c.permanent ? "failed" : "queued"
+            if (d.status === "queued") this.t.queue.enqueue("delivery.retry", `dlv:${d.id}:1`, { id: d.id }, this.now() + 5_000)
+        }
         this.t.s.deliveries.unshift(d); this.t.s.deliveries = this.t.s.deliveries.slice(0, 1000); this.t.save()
         return d
+    }
+    /** Resend a stored non-channel delivery (DM, reminder, digest, event post). */
+    async retryPost(d: Delivery, o: { inWorker?: boolean } = {}): Promise<Delivery> {
+        if (!d.blocks || !d.text) { d.status = "failed"; d.error = "nothing stored to resend"; this.t.save(); return d }
+        d.attempts++
+        try {
+            if (!this.t.slack) throw new Error("Slack is not connected")
+            const r = await postWithRecovery(this.t.slack, d.channel, d.text, d.blocks, undefined, d.threadTs ? { thread_ts: d.threadTs } : {})
+            d.status = "sent"; d.ts = r.ts; d.channel = r.channel; delete d.error; if (d.data) { delete d.blocks; delete d.text }
+        } catch (e) {
+            const c = classifyFailure(e); d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e); d.status = c.permanent ? "failed" : "queued"
+            if (d.status === "queued" && !o.inWorker) this.t.queue.enqueue("delivery.retry", `dlv:${d.id}:${d.attempts}`, { id: d.id }, this.now() + 5_000)
+        }
+        this.t.save(); return d
     }
     channelMessage(leadId: string | undefined, channel?: string) { return leadId ? this.t.s.deliveries.find((d) => d.leadId === leadId && d.purpose === "channel" && d.status === "sent" && d.ts && (!channel || d.channel === channel)) : undefined }
 
@@ -261,7 +281,7 @@ export class Automation {
             let lead: any; try { lead = (await this.t.pd.call<any>("GET", `/api/v1/leads/${d.leadId}`)).data } catch (e) { if (e instanceof PipedriveError && e.status === 404) { st.stopped = "deleted"; continue } continue }
             const why = this.isClaimed(d.leadId!, lead); if (why) { st.stopped = why; continue }
             const stepIdx = due.at(-1)!, res = await this.runStep(d, stepIdx, mins); out.push(...res)
-            if (res.length && res.every((x) => x.status === "sent")) st.sent.push(...due)
+            if (res.length && res.every((x) => x.status !== "failed")) st.sent.push(...due)   // queued = accepted by the outbox, which retries it
             else { const tries = (st.tries ??= {}), k = String(stepIdx); tries[k] = (tries[k] ?? 0) + 1; if (tries[k]! >= 3) st.sent.push(...due) }   // a failed send is retried next tick, three times
         }
         this.t.save(); return out

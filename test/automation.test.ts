@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { MemoryStore } from "../server/adapters/store.ts"
+import { Runtime } from "../server/worker.ts"
+import { SlackError } from "../server/tower/slack.ts"
 import { Tower } from "../server/tower/service.ts"
 import { mkdtempSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -174,16 +176,17 @@ test("webhook registration is all-or-nothing and re-registering keeps the passwo
     assert.equal(pd.db.webhooks.length, 3); assert.equal(A.a.events.webhook.password, pw); assert.ok(one.ids.length === 3)
 })
 
-test("a failed reminder send is retried on the next tick, and given up on after three tries", async () => {
+test("reminders: a transient send failure is handed to the outbox (retried with backoff); a permanent one is retried on the next ticks, three times", async () => {
     const { tower, req, advance } = await rig(); const A = tower.automation
     A.a.reminders.enabled = true; A.a.reminders.businessOnly = false
+    const rt = new Runtime({ db: tower.db, store: new MemoryStore(), crm: tower.dynamicCrm(undefined as never), notifier: { newRequest: async () => undefined, requestUpdated: async () => undefined }, tower, now: () => tower.now() })
     const { r, crm } = await req("Ja", "ja@x.org"); await tower.onRequest(r, crm, "new")
-    advance(31); const real = tower.slack!.post.bind(tower.slack!); let fail = true
-    tower.slack!.post = (async (...a: Parameters<typeof real>) => { if (fail) throw new Error("boom"); return real(...a) }) as typeof real
-    assert.equal((await A.remindTick()).length, 1); assert.deepEqual(A.a.remind[crm.id]!.sent, [])
-    fail = false; const again = await A.remindTick(); assert.equal(again[0]!.status, "sent"); assert.deepEqual(A.a.remind[crm.id]!.sent, [0])
+    advance(31); const real = tower.slack!.post.bind(tower.slack!); let mode: "boom" | "perm" | "ok" = "boom"
+    tower.slack!.post = (async (...a: Parameters<typeof real>) => { if (mode === "boom") throw new Error("socket hang up"); if (mode === "perm") throw new SlackError("chat.postMessage", "channel_not_found"); return real(...a) }) as typeof real
+    const first = await A.remindTick(); assert.equal(first[0]!.status, "queued"); assert.deepEqual(A.a.remind[crm.id]!.sent, [0], "the outbox owns the retry now")
+    mode = "ok"; advance(2); const ran = await rt.worker.runOnce(); assert.equal(ran.done, 1); assert.equal(tower.s.deliveries.find((d) => d.id === first[0]!.id)!.status, "sent")
     // permanent failure: three attempts then it stops trying
-    const b = await req("Jo", "jo@x.org"); await tower.onRequest(b.r, b.crm, "new"); advance(31); fail = true
+    const b = await req("Jo", "jo@x.org"); await tower.onRequest(b.r, b.crm, "new"); advance(31); mode = "perm"
     for (let i = 0; i < 5; i++) await A.remindTick()
     assert.deepEqual(A.a.remind[b.crm.id]!.sent, [0]); assert.equal(A.a.remind[b.crm.id]!.tries!["0"], 3)
 })

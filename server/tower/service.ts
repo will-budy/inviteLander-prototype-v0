@@ -16,9 +16,12 @@ import { SocketRunner, type SocketStatus } from "./socket.ts"
 import { CallRecorder } from "../validation/recorder.ts"
 import type { Db } from "../db/db.ts"
 import { open as openSecret, seal } from "../secrets.ts"
+import { Db as DbClass } from "../db/db.ts"
+import { JobQueue, classifyFailure } from "../outbox.ts"
+import type { Runtime } from "../worker.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
-export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData
+export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed" | "queued"; jobKey?: string; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData
     purpose?: "channel" | "dm" | "repeat" | "reminder" | "digest" | "pipedrive"; threadTs?: string; recipient?: string; mention?: string; note?: string; blocks?: unknown[]; text?: string }
 
 type Persisted = {
@@ -43,9 +46,15 @@ export class Tower {
     private dlvJson = new Map<string, string>()
     /** Set by the poller when its cursor/snapshots changed, so save() does not re-serialize them every time. */
     pollDirty = false
+    /** Always present: state may live in the file/memory, but the outbox, events and audit tables need a database. */
+    readonly db: Db
+    readonly queue: JobQueue
+    runtime?: Runtime; health?: { tick(): Promise<void> }
+    attachRuntime(r: Runtime) { this.runtime = r }
     private pendingPoll?: NonNullable<Persisted["auto"]>["poll"]
     /** `db` = durable SQLite state (preferred). `file` = the older single-JSON-file mode (still used by tests). `legacyFile` is imported into an empty db once. */
-    constructor(private o: { store: Store; file?: string; db?: Db; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
+    constructor(private o: { store: Store; file?: string; db?: Db; queue?: JobQueue; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
+        this.db = o.db ?? new DbClass(":memory:"); this.queue = o.queue ?? new JobQueue(this.db, () => this.now())
         if (o.db) this.loadDb()
         else if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
         const d = defaultAuto(), a = this.s.auto ?? d
@@ -215,22 +224,26 @@ export class Tower {
     /** A DM is a compact card for the lead's owner (no archive button; claim lets them take it explicitly). */
     dmTemplate(headline = "New lead assigned to you"): Template { return { id: "dm", name: "Owner DM", header: headline, showContact: true, showOwner: false, fieldIds: ["role", "companySize", "organization", "metBefore", "orgType"], buttons: ["open", "claim"], footer: false } }
     private tplFor(d: Delivery) { return d.purpose === "dm" ? this.dmTemplate() : this.tpl(d.templateId ?? "", d.data?.track ?? "invite") }
-    private async deliver(rule: { id?: string; name?: string; channel: string; channelName: string; templateId: string }, data: NotifyData, prior?: Delivery, o: { mention?: string } = {}): Promise<Delivery> {
+    private async deliver(rule: { id?: string; name?: string; channel: string; channelName: string; templateId: string }, data: NotifyData, prior?: Delivery, o: { mention?: string; jobKey?: string; inWorker?: boolean } = {}): Promise<Delivery> {
         const t = this.tpl(rule.templateId, data.track), mention = o.mention ?? prior?.mention, msg = buildMessage(t, data, { mention })
-        const d: Delivery = prior ?? { id: id(), at: new Date(this.now()).toISOString(), kind: "message", purpose: "channel", ruleId: rule.id, ruleName: rule.name, channel: rule.channel, channelName: rule.channelName, leadId: data.leadId, title: data.title, status: "failed", attempts: 0, templateId: t.id, data, mention }
+        const d: Delivery = prior ?? { id: id(), at: new Date(this.now()).toISOString(), kind: "message", purpose: "channel", ruleId: rule.id, ruleName: rule.name, channel: rule.channel, channelName: rule.channelName, leadId: data.leadId, title: data.title, status: "failed", attempts: 0, templateId: t.id, data, mention, jobKey: o.jobKey }
         d.attempts++
         try {
             if (!this.slack) throw new Error("Slack is not connected")
             const r = await postWithRecovery(this.slack, rule.channel, msg.text, msg.blocks)
             d.status = "sent"; d.ts = r.ts; delete d.error
             d.permalink = await this.slack.permalink(rule.channel, r.ts).then((x) => x.permalink).catch(() => undefined)
-        } catch (e) { d.status = "failed"; d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e) }
+        } catch (e) {
+            const c = classifyFailure(e); d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e)
+            d.status = c.permanent ? "failed" : "queued"   // transient (rate limit, 5xx, network): the outbox retries with backoff
+            if (d.status === "queued" && !o.inWorker) this.queue.enqueue("delivery.retry", `dlv:${d.id}:${d.attempts}`, { id: d.id }, this.now() + 5_000)
+        }
         if (!prior) this.s.deliveries.unshift(d)
         this.s.deliveries = this.s.deliveries.slice(0, 1000); this.save()
         return d
     }
     /** Called by the lander's submit path. Evaluates every enabled rule; failures are logged, never thrown. */
-    async onRequest(r: InviteRequest, crm: { id: string; url?: string } | undefined, kind: "new" | "updated") {
+    async onRequest(r: InviteRequest, crm: { id: string; url?: string } | undefined, kind: "new" | "updated", jobKey?: string) {
         const track = getQuestionSet(r.source.questionSet)?.track ?? "invite"
         const def = this.automation.defaultOwner()
         const data: NotifyData = { ...fromInvite(r, crm, def.name), ownerId: def.id }
@@ -239,17 +252,18 @@ export class Tower {
             if (!rule.enabled || !rule.events.includes(kind)) continue
             if (rule.tracks.length && !rule.tracks.includes(track as never)) continue
             if (rule.verifiedOnly && !r.verified) continue
-            if (kind === "updated") out.push(...(await this.automation.repeat(rule, data, () => this.routed(rule, data))))
-            else out.push(...(await this.routed(rule, data)))
+            if (jobKey && this.s.deliveries.some((x) => x.jobKey === jobKey && x.ruleId === rule.id && x.status !== "failed")) continue   // already delivered by an earlier run of this job
+            if (kind === "updated") out.push(...(await this.automation.repeat(rule, data, () => this.routed(rule, data, jobKey))))
+            else out.push(...(await this.routed(rule, data, jobKey)))
         }
         return out
     }
     /** Channel post (with @here / owner mention, optional owner-channel override) plus the owner DM. */
-    private async routed(rule: Rule, data: NotifyData): Promise<Delivery[]> {
+    private async routed(rule: Rule, data: NotifyData, jobKey?: string): Promise<Delivery[]> {
         const route = await this.automation.route(rule, data)
         if (route.skip) return []
         const ch = route.channel === rule.channel ? rule : { ...rule, channel: route.channel, channelName: route.channel }
-        const d = await this.deliver(ch, data, undefined, { mention: route.mentionText || undefined })
+        const d = await this.deliver(ch, data, undefined, { mention: route.mentionText || undefined, jobKey })
         if (route.notes.length) d.note = route.notes.join("; ")
         const out = [d]
         if (route.dm) { const x = await this.automation.dm(route.dm, data, undefined, route.quiet); if (x) out.push(x) }
@@ -267,9 +281,15 @@ export class Tower {
         const { rows } = await this.requests(true); const row = rows.find((x) => x.id === leadId); if (!row) throw new Error("Lead not found")
         return this.deliver({ id: "manual", name: "Manual send", channel: ch.id, channelName: ch.name, templateId }, { ...fromRow(row), ownerId: row.ownerId ?? undefined })
     }
-    async retry(deliveryId: string) {
+    async retry(deliveryId: string, o: { inWorker?: boolean } = {}) {
         const d = this.s.deliveries.find((x) => x.id === deliveryId); if (!d || d.kind !== "message" || !d.data) throw new Error("Nothing to retry")
-        return this.deliver({ id: d.ruleId, name: d.ruleName, channel: d.channel, channelName: d.channelName, templateId: d.templateId ?? "" }, d.data, d)
+        return this.deliver({ id: d.ruleId, name: d.ruleName, channel: d.channel, channelName: d.channelName, templateId: d.templateId ?? "" }, d.data, d, { inWorker: o.inWorker })
+    }
+    /** Retry any failed or queued delivery: channel posts re-render from their data; DMs, reminders, digests and event posts resend what was stored. */
+    async retryAny(deliveryId: string, o: { inWorker?: boolean } = {}) {
+        const d = this.s.deliveries.find((x) => x.id === deliveryId); if (!d || d.kind !== "message" || d.status === "sent") return d
+        if ((!d.purpose || d.purpose === "channel") && d.data) return this.retry(deliveryId, o)
+        return this.automation.retryPost(d, o)
     }
 
     /** Slack block_actions payload (from Socket Mode). Claim = set the Pipedrive owner to the user with the clicker's email. */
