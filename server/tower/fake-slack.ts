@@ -41,6 +41,7 @@ export function fakeSlack(opts: {
         switch (method) {
             case "auth.test": return j(200, { ok: true, url: "https://demo.slack.com/", team: "Demo Workspace", user: "budy-bot", team_id: "T_DEMO", user_id: "U_BOT" })
             case "conversations.list": return j(200, { ok: true, channels: channels.map(({ ...c }) => c), response_metadata: { next_cursor: "" } })
+            case "conversations.info": { const c = ch() as Json | undefined; return c ? j(200, { ok: true, channel: { is_archived: false, ...c } }) : fail("channel_not_found") }
             case "conversations.join": { const c = ch(); if (!c) return fail("channel_not_found"); if (c.is_private) return fail("method_not_supported_for_channel_type"); c.is_member = true; return j(200, { ok: true, channel: c }) }
             case "chat.postMessage": {
                 if (!args.channel) return fail("channel_not_found")

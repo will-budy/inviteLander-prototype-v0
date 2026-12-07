@@ -78,6 +78,13 @@ export function towerRoutes(t: Tower) {
     app.post("/automation/webhook/create", guard(async (c) => c.json(await A.webhookCreate(String((await body(c)).url ?? "")))))
     app.post("/automation/webhook/delete", guard(async (c) => { await A.webhookDelete(); return c.json({ ok: true }) }))
 
+    /* ---------- health, alerts, dead letters ---------- */
+    app.get("/health", guard(async (c) => c.json({ ...(t.health ? t.health.status() : { ok: true, open: [], queue: t.queue.stats() }), alerts: t.health?.list() ?? [], dead: t.queue.list("dead", 100), pending: t.queue.list("pending", 50) })))
+    app.post("/health/run", guard(async (c) => { if (!t.health) return c.json({ error: "health monitor is not running" }, 400); const checks = await t.health.tick({ force: true }); return c.json({ checks, status: t.health.status() }) }))
+    app.post("/health/ack", guard(async (c) => { t.health?.ack(Number((await body(c)).id)); return c.json({ ok: true }) }))
+    app.post("/jobs/retry", guard(async (c) => { t.queue.requeue(Number((await body(c)).id)); await t.runtime?.worker.runOnce(); return c.json({ ok: true }) }))
+    app.post("/jobs/discard", guard(async (c) => { t.queue.discard(Number((await body(c)).id)); return c.json({ ok: true }) }))
+
     /* ---------- validation testing suite ---------- */
     const v = new ValidationService(t, t.stateFile ? t.stateFile.replace(/tower\.json$/, "validation-runs.json") : undefined)
     const vnum = (x: string | undefined) => (x ? Number(x) : undefined)

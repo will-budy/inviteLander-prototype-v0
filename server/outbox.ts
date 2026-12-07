@@ -4,6 +4,7 @@
 import { PipedriveError } from "./tower/pipedrive.ts"
 import { SlackError } from "./tower/slack.ts"
 import type { Db } from "./db/db.ts"
+import { metrics } from "./metrics.ts"
 
 export const MAX_ATTEMPTS = 8
 export type Job = { id: number; kind: string; key: string; payload: any; status: "pending" | "done" | "dead"; attempts: number; nextAt: number; leaseUntil: number; lastError?: string; createdAt: number; updatedAt: number }
@@ -94,8 +95,8 @@ export class Worker {
     private async exec(job: Job): Promise<"done" | "retry" | "dead"> {
         const h = this.handlers[job.kind]
         if (!h) { this.queue.fail(job.id, new PermanentError(`no handler for ${job.kind}`)); return "dead" }
-        try { await h(job.payload, job, this.queue); this.queue.complete(job.id); return "done" }
-        catch (e) { const r = this.queue.fail(job.id, e); this.log(`job ${job.kind} ${job.key} ${r}`, e instanceof Error ? e.message : e); return r }
+        try { await h(job.payload, job, this.queue); this.queue.complete(job.id); metrics.inc("jobs_total", { kind: job.kind, result: "done" }); return "done" }
+        catch (e) { const r = this.queue.fail(job.id, e); metrics.inc("jobs_total", { kind: job.kind, result: r }); this.log(`job ${job.kind} ${job.key} ${r}`, e instanceof Error ? e.message : e); return r }
     }
     /** Run one specific job now (used inline on the request path); false when it is not due/leasable. */
     async runJob(id: number): Promise<"done" | "retry" | "dead" | "skipped"> { const j = this.queue.leaseOne(id); return j ? this.exec(j) : "skipped" }

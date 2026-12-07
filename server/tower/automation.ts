@@ -8,6 +8,7 @@ import { buildMessage, esc, fromRow, sampleData, withOutcome, type NotifyData, t
 import { PipedriveError, listRequests, listUsers, type RequestRow } from "./pipedrive.ts"
 import { SlackError, postWithRecovery, type SlackUser } from "./slack.ts"
 import { classifyFailure } from "../outbox.ts"
+import { metrics } from "../metrics.ts"
 import { WebhookError, parseWebhookEvent, type WebhookEvent } from "./webhook.ts"
 
 /* ---------- settings ---------- */
@@ -24,6 +25,7 @@ export type AutoState = {
     digest: { enabled: boolean; hour: number; days: number[]; channel: string; channelName: string }
     events: { poll: { enabled: boolean; intervalMin: number }; rules: PdEventRule[]; webhook: { enabled: boolean; user?: string; password?: string; url?: string; ids: number[] } }
     limits: { dmPerDay: number }   // 0 = unlimited; per recipient per local day
+    alerts: { target: string }   // who gets health alerts ("" = the default owner); name, email or Slack id
     queue: { slackId: string; headline: string; data: NotifyData; at: string; quiet: Quiet }[]   // DMs held for quiet hours
     poll?: { since?: string; dealsSince?: string; snap: Record<string, { ownerId: number | null; labels: string; archived: boolean; title: string }>; dealSnap: Record<string, { stage: unknown; status: unknown; owner: unknown }> }
     remind: Record<string, { sent: number[]; tries?: Record<string, number>; snoozeUntil?: string; stopped?: string }>
@@ -36,7 +38,7 @@ export const defaultAuto = (): AutoState => ({
     reminders: { enabled: false, businessOnly: true, steps: [{ afterMin: 30, action: "thread" }, { afterMin: 120, action: "dm" }, { afterMin: 1440, action: "escalate" }], hours: { tz: "America/Los_Angeles", start: 9, end: 18, days: [1, 2, 3, 4, 5] }, escalation: { target: "el-jefe" }, snoozeMin: 120, tickMin: 5 },
     digest: { enabled: false, hour: 9, days: [1, 2, 3, 4, 5], channel: "", channelName: "" },
     events: { poll: { enabled: false, intervalMin: 5 }, rules: [], webhook: { enabled: false, ids: [] } },
-    remind: {}, claims: {}, limits: { dmPerDay: 0 }, queue: [],
+    remind: {}, claims: {}, limits: { dmPerDay: 0 }, alerts: { target: "" }, queue: [],
 })
 
 /* ---------- time ---------- */
@@ -126,6 +128,7 @@ export const settingsSchema = z.object({
     }).partial().strict(),
     digest: z.object({ enabled: bool, hour: int(0, 23), days: z.array(int(0, 6)).max(7), channel: z.string().max(40), channelName: z.string().max(80) }).partial().strict(),
     limits: z.object({ dmPerDay: int(0, 50) }).partial().strict(),
+    alerts: z.object({ target: z.string().max(100) }).partial().strict(),
     events: z.object({ poll: z.object({ enabled: bool, intervalMin: int(1, 1440) }).partial().strict(), rules: z.array(evRule).max(20) }).partial().strict(),
 }).partial().strict()
 
@@ -185,6 +188,7 @@ export class Automation {
             d.status = c.permanent ? "failed" : "queued"
             if (d.status === "queued") this.t.queue.enqueue("delivery.retry", `dlv:${d.id}:1`, { id: d.id }, this.now() + 5_000)
         }
+        metrics.inc("tower_deliveries_total", { purpose: d.purpose ?? "channel", status: d.status })
         this.t.s.deliveries.unshift(d); this.t.s.deliveries = this.t.s.deliveries.slice(0, 1000); this.t.save()
         return d
     }
@@ -466,6 +470,7 @@ export class Automation {
         a.reminders = reminders
         if (b.digest) a.digest = { ...a.digest, ...b.digest }
         if (b.limits) a.limits = { ...a.limits, ...b.limits }
+        if (b.alerts) a.alerts = { ...a.alerts, ...b.alerts }
         if (b.events) { if (b.events.poll) a.events.poll = { ...a.events.poll, ...b.events.poll }; if (b.events.rules) a.events.rules = b.events.rules as PdEventRule[] }
         this.t.save(); return a
     }

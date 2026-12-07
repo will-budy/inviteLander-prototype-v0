@@ -9,6 +9,8 @@ import type { Deps } from "./app.ts"
 import { Tower } from "./tower/service.ts"
 import { JobQueue } from "./outbox.ts"
 import { Runtime } from "./worker.ts"
+import { Health } from "./health.ts"
+import { logger } from "./log.ts"
 
 type Env = Record<string, string | undefined>
 
@@ -55,7 +57,8 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     const queue = new JobQueue(db)
     const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env) }) : undefined
     if (tower) crmImpl = tower.dynamicCrm(crmImpl)
-    const runtime = new Runtime({ db, store, crm: crmImpl, notifier, tower, log: (m, e) => console.error(`[invite-api] ${m}`, e ?? "") })
+    const runtime = new Runtime({ db, store, crm: crmImpl, notifier, tower, log: (m, e) => logger.error(m, e) })
+    if (tower) new Health(tower, db)
     if (tower) void tower.restore().then(() => runtime.start())
     else runtime.start()
 

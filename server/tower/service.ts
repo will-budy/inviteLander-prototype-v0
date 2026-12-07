@@ -18,6 +18,7 @@ import type { Db } from "../db/db.ts"
 import { open as openSecret, seal } from "../secrets.ts"
 import { Db as DbClass } from "../db/db.ts"
 import { JobQueue, classifyFailure } from "../outbox.ts"
+import { metrics } from "../metrics.ts"
 import type { Runtime } from "../worker.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
@@ -49,7 +50,7 @@ export class Tower {
     /** Always present: state may live in the file/memory, but the outbox, events and audit tables need a database. */
     readonly db: Db
     readonly queue: JobQueue
-    runtime?: Runtime; health?: { tick(): Promise<void> }
+    runtime?: Runtime; health?: import("../health.ts").Health
     attachRuntime(r: Runtime) { this.runtime = r }
     private pendingPoll?: NonNullable<Persisted["auto"]>["poll"]
     /** `db` = durable SQLite state (preferred). `file` = the older single-JSON-file mode (still used by tests). `legacyFile` is imported into an empty db once. */
@@ -58,7 +59,7 @@ export class Tower {
         if (o.db) this.loadDb()
         else if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
         const d = defaultAuto(), a = this.s.auto ?? d
-        this.s.auto = { ...d, ...a, reminders: { ...d.reminders, ...a.reminders }, digest: { ...d.digest, ...a.digest }, events: { ...d.events, ...a.events, poll: { ...d.events.poll, ...a.events?.poll } } }
+        this.s.auto = { ...d, ...a, alerts: { ...d.alerts, ...a.alerts }, limits: { ...d.limits, ...a.limits }, reminders: { ...d.reminders, ...a.reminders }, digest: { ...d.digest, ...a.digest }, events: { ...d.events, ...a.events, poll: { ...d.events.poll, ...a.events?.poll } } }
         if (this.pendingPoll) this.s.auto = { ...this.s.auto!, poll: this.pendingPoll }
         this.automation = new Automation(this)
     }
@@ -238,6 +239,7 @@ export class Tower {
             d.status = c.permanent ? "failed" : "queued"   // transient (rate limit, 5xx, network): the outbox retries with backoff
             if (d.status === "queued" && !o.inWorker) this.queue.enqueue("delivery.retry", `dlv:${d.id}:${d.attempts}`, { id: d.id }, this.now() + 5_000)
         }
+        metrics.inc("tower_deliveries_total", { purpose: d.purpose ?? "channel", status: d.status })
         if (!prior) this.s.deliveries.unshift(d)
         this.s.deliveries = this.s.deliveries.slice(0, 1000); this.save()
         return d

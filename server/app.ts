@@ -8,6 +8,8 @@ import { RateLimiter } from "./ratelimit.ts"
 import { signToken, verifyToken } from "./token.ts"
 import type { Crm, InviteRequest, Notifier, SmsVerifier, Store } from "./types.ts"
 import type { Syncer } from "./worker.ts"
+import { logger } from "./log.ts"
+import { metrics } from "./metrics.ts"
 
 import type { Tower } from "./tower/service.ts"
 import { towerRoutes } from "./tower/routes.ts"
@@ -58,11 +60,26 @@ export function createApp(d: Deps) {
     const app = new Hono()
     const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local"
     const fail = (c: Context, status: 400 | 401 | 404 | 422 | 429 | 502, error: string, extra: object = {}) => c.json({ error, ...extra }, status)
-    const log = (msg: string, err?: unknown) => console.error(`[invite-api] ${msg}`, err instanceof Error ? err.message : err ?? "")
+    const log = (msg: string, err?: unknown) => logger.error(msg, err)
 
     app.use("/api/*", cors({ origin: d.allowedOrigins, allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"] }))
 
+    app.use("/api/*", async (c, next) => { await next(); metrics.inc("http_requests_total", { status: String(c.res.status).slice(0, 1) + "xx" }) })
     app.get("/api/health", (c) => c.json({ ok: true }))
+    app.get("/api/healthz", (c) => c.json({ ok: true }))   // liveness: the process answers
+    // Readiness: the database answers and, when the background runtime exists, its scheduler has ticked recently.
+    app.get("/api/readyz", (c) => {
+        try { d.tower?.db.get("SELECT 1") } catch { return c.json({ ok: false, reason: "database" }, 503) }
+        const age = d.tower?.health?.heartbeatAge(); if (age !== undefined && age > 3 * 60_000) return c.json({ ok: false, reason: "scheduler stalled", ageMs: age }, 503)
+        return c.json({ ok: true })
+    })
+    // Metrics: loopback only, or a bearer METRICS_TOKEN when exposed.
+    app.get("/api/metrics", (c) => {
+        const host = (c.req.header("host") ?? "").replace(/:\d+$/, ""), tok = process.env.METRICS_TOKEN
+        if (tok ? c.req.header("authorization") !== `Bearer ${tok}` : !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)) return c.json({ error: "forbidden" }, 403)
+        const q = d.tower?.queue.stats(), open = d.tower?.health?.open() ?? []
+        return c.text(metrics.render({ jobs_pending: q?.pending ?? 0, jobs_dead: q?.dead ?? 0, jobs_oldest_pending_seconds: Math.round((q?.oldestPendingAgeMs ?? 0) / 1000), alerts_open: open.length, alerts_critical: open.filter((a) => a.severity === "critical").length }), 200, { "content-type": "text/plain; version=0.0.4" })
+    })
 
     // What is live vs faked, so the page can say so (and show the test code in fake mode).
     app.get("/api/config", (c) => c.json({ modes: d.modes, testCode: d.modes.sms === "fake" ? FAKE_CODE : undefined, devRoutes: d.devRoutes }))
