@@ -186,6 +186,8 @@ export class Automation {
     }
 
     /* ----- delivery plumbing ----- */
+    /** A labelled test DM (preview delivery). */
+    sendTest(slackId: string, text: string, blocks: unknown[], title: string) { return this.post({ channel: slackId, channelName: `DM · ${this.nameOf(slackId)}`, text, blocks, purpose: "dm", title, recipient: slackId }) }
     private async post(o: { channel: string; channelName: string; text: string; blocks: unknown[]; purpose: Delivery["purpose"]; title: string; leadId?: string; thread?: string; recipient?: string; data?: NotifyData; templateId?: string; mention?: string; note?: string }): Promise<Delivery> {
         const d: Delivery = { id: crypto.randomUUID().slice(0, 8), at: new Date(this.now()).toISOString(), kind: "message", purpose: o.purpose, channel: o.channel, channelName: o.channelName, leadId: o.leadId, title: o.title, status: "failed", attempts: 1, templateId: o.templateId, data: o.data, mention: o.mention, recipient: o.recipient, threadTs: o.thread, note: o.note }
         if (!o.data) { d.blocks = o.blocks; d.text = o.text }
@@ -303,6 +305,7 @@ export class Automation {
     }
     private async runStep(parent: Delivery, i: number, mins: number): Promise<Delivery[]> {
         const step = this.a.reminders.steps[i]!, lead = parent.leadId!, data = parent.data, out: Delivery[] = []
+        this.t.logEvent(lead, "reminder.sent", { data: { action: step.action, afterMin: step.afterMin, mins } })
         const owner = data?.ownerId != null ? await this.slackIdFor(data.ownerId) : undefined
         const btn = (text: string, action_id: string, style?: string) => ({ type: "button", text: { type: "plain_text", text }, action_id, value: JSON.stringify({ lead }), ...(style ? { style } : {}) })
         const actions = { type: "actions", elements: [...(data?.url ? [{ type: "button", text: { type: "plain_text", text: "Open in Pipedrive" }, url: data.url, action_id: "tower_open" }] : []), btn("Claim", "tower_claim", "primary"), btn(`Snooze ${age(this.a.reminders.snoozeMin)}`, "tower_snooze"), btn("Acknowledge", "tower_ack")] }
@@ -406,6 +409,10 @@ export class Automation {
         const note = (n: string, delivered = 0) => { this.eventLog.unshift({ at: new Date(this.now()).toISOString(), kind: e.kind, title: e.title, source: e.source, delivered, note: n }); this.eventLog.length = Math.min(this.eventLog.length, 100) }
         if (this.dedupe(e.id)) { note("duplicate (already handled)"); return [] }
         if (e.changes.length && e.changes.every((c) => this.isEcho(e.entity, e.entityId, c.field, c.to))) { note("echo of a change made by the tower"); return [] }
+        if (e.entity === "lead") {   // timeline, and a change of owner away from the assigned owner counts as a claim
+            this.t.logEvent(String(e.entityId), e.kind, { data: { changes: e.changes, source: e.source } })
+            if (e.kind === "lead.owner_changed" && e.ownerId != null && e.ownerId !== this.t.ownership.baseline(String(e.entityId))) this.t.lifecycle.advance(String(e.entityId), "claimed", { actor: this.t.users.find((u) => u.id === Number(e.ownerId))?.name, note: "owner changed in Pipedrive" })
+        }
         const out: Delivery[] = []
         for (const rule of this.a.events.rules) {
             if (!rule.enabled || !rule.kinds.includes(e.kind)) continue

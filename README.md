@@ -89,6 +89,10 @@ The headline toggle **Invite requests · control tower | Validation testing suit
 
 Details: [.claude/skills/invite-validation-suite](.claude/skills/invite-validation-suite/SKILL.md).
 
+## Platform (P1-P8)
+
+Durable SQLite state, outbox worker with leader lease, health/alerts/metrics, Slack sign-in with roles and audit, ownership rules, request lifecycle with status page and optional texts, privacy erase/retention, work queue with lead timeline, config presets with preview/publish/undo, outcomes dashboard. Deploy notes and env vars: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Add or change a question
 
 Questions are data in [`shared/forms.ts`](shared/forms.ts). The page renders from it and the API validates against

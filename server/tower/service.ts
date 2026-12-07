@@ -22,6 +22,7 @@ import { metrics } from "../metrics.ts"
 import type { Runtime } from "../worker.ts"
 import { Lifecycle, defaultLifecycle, type State } from "./lifecycle.ts"
 import { Privacy } from "../privacy.ts"
+import { ConfigService } from "./config.ts"
 import type { Messenger } from "../messenger.ts"
 import { Ownership, defaultOwnership, type LeadFacts } from "./ownership.ts"
 import { domainOf, pipedriveRefresh, type AppCreds, type PdOAuth } from "../oauth.ts"
@@ -46,6 +47,7 @@ export class Tower {
     ownership: Ownership
     lifecycle: Lifecycle
     privacy: Privacy
+    config: ConfigService
     messenger?: Messenger
     /** Public base URL of this deployment (status links, provider callbacks) */
     publicUrl?: string
@@ -78,7 +80,7 @@ export class Tower {
         this.s.auto.lifecycle = { ...defaultLifecycle(), ...this.s.auto.lifecycle, confirmation: { ...defaultLifecycle().confirmation, ...this.s.auto.lifecycle?.confirmation }, invite: { ...defaultLifecycle().invite, ...this.s.auto.lifecycle?.invite } }
         this.s.auto.privacy = { ...this.s.auto.privacy, retentionDays: this.s.auto.privacy?.retentionDays ?? 0 }
         this.messenger = o.messenger; this.publicUrl = o.publicUrl
-        this.lifecycle = new Lifecycle(this); this.privacy = new Privacy(this, o.store)
+        this.lifecycle = new Lifecycle(this); this.privacy = new Privacy(this, o.store); this.config = new ConfigService(this)
         this.automation = new Automation(this)
     }
     private loadDb() {
@@ -164,7 +166,7 @@ export class Tower {
             mk("email:sam.lee@demo-seniorliving.org", "senior-living", { firstName: "Sam", lastName: "Lee", email: "sam.lee@demo-seniorliving.org", phone: "", organization: "Acme Senior Living", metBefore: "event", orgType: ["operator", "vendor"] }),
             mk("email:pat@demo-sunrise.org", "senior-living-extended", { firstName: "Pat", lastName: "Doe", email: "pat@demo-sunrise.org", phone: "(703) 470-6037", organization: "Sunrise Care", metBefore: "no", orgType: ["operator"], workOn: ["inbox", "comms"], teamSize: "40", teammates: "3", inspiration: "Free up my team's time." }),
         ]
-        for (const r of seeds) { r.crm = await crm.createLead(r); await this.o.store.put({ ...r }) }
+        for (const r of seeds) { r.crm = await crm.createLead(r); await this.o.store.put({ ...r }); this.lifecycle.ensure(r) }
     }
     /** The Crm used by the lander's /api routes: the tower's connection when forwarding is on, else the configured base. */
     dynamicCrm(base: Crm): Crm {

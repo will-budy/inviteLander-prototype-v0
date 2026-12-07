@@ -136,7 +136,7 @@ const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").repla
 function Mrkdwn({ text }: { text: string }) {
     return <>{unesc(text).split("\n").map((line, i) => <div key={i}>{line.split(/(\*[^*]+\*|`[^`]+`)/).map((part, j) => part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <b key={j}>{part.slice(1, -1)}</b> : part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={j}>{part.slice(1, -1)}</code> : part)}</div>)}</>
 }
-function SlackBlocks({ blocks }: { blocks: any[] }) {
+export function SlackBlocks({ blocks }: { blocks: any[] }) {
     return <div>{blocks.map((b, i) => b.type === "header" ? <h4 key={i} className="sl-h">{b.text.text}</h4>
         : b.type === "section" ? <div key={i} className="sl-fields">{(b.fields ?? [{ text: b.text?.text ?? "" }]).map((f: any, j: number) => <div key={j}><Mrkdwn text={String(f.text)} /></div>)}</div>
         : b.type === "context" ? <div key={i} className="sl-ctx">{b.elements.map((e: any, j: number) => <span key={j}>{unesc(String(e.text)).replace(/`/g, "")}</span>)}</div>

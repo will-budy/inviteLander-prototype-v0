@@ -14,7 +14,7 @@ function Wrap({ field, error, id, children, legend, hideLabel }: { field: Field;
         {field.help && <span className="q-help" id={id + "-h"}>{field.help}</span>}
     </>
     return (
-        <div className={`q${error ? " has-err" : ""}`}>
+        <div className={`q${error ? " has-err" : ""}`} data-qid={field.id}>
             {legend ? <fieldset className="q-set"><legend>{head}</legend>{children}</fieldset>
                 : hideLabel ? <label htmlFor={id} className="sr-only">{field.label}</label> : <label htmlFor={id} className="q-head">{head}</label>}
             {!legend && children}

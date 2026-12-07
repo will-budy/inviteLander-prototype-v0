@@ -31,9 +31,9 @@ export const POLICY: Rule[] = [
     // reads that need admin: they expose raw call payloads, exports, audit and user lists
     ["GET", /^\/validation\/(calls|export)$/, "admin"], ["GET", /^\/audit$/, "admin"], ["GET", /^\/users$/, "admin"], ["GET", /^\/automation\/webhook$/, "admin"],
     ["GET", /^\/(slack\/channels|pipedrive\/log)$/, "agent"],
-    ["GET", /^\/(state|requests|slack\/config|slack\/deliveries|slack\/demo-feed|automation|automation\/dry-run|automation\/readiness|automation\/people|automation\/digest\/preview|health|validation\/(state|catalog|capabilities|compare|current|runs\/[^/]+))$/, "viewer"],
+    ["GET", /^\/(state|requests|queue|lead\/[^/]+|outcomes|explain|stream|views|config\/(presets|draft|versions)|slack\/config|slack\/deliveries|slack\/demo-feed|automation|automation\/dry-run|automation\/readiness|automation\/people|automation\/digest\/preview|health|validation\/(state|catalog|capabilities|compare|current|runs\/[^/]+))$/, "viewer"],
     // working the queue
-    ["POST", /^\/(requests\/action|slack\/resend|slack\/deliveries\/retry|slack\/simulate-click|health\/ack|jobs\/retry|lifecycle\/transition|lifecycle\/send-invite)$/, "agent"],
+    ["POST", /^\/(requests\/action|slack\/resend|slack\/deliveries\/retry|slack\/simulate-click|health\/ack|jobs\/retry|lifecycle\/transition|lifecycle\/send-invite|queue\/bulk|views|views\/delete)$/, "agent"],
 ]
 export function minRole(method: string, path: string): Role {
     const m = method === "HEAD" ? "GET" : method

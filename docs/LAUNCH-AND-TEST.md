@@ -42,6 +42,8 @@ curl -s -X POST localhost:8873/api/tower/validation/run -H 'content-type: applic
 ```
 Then complete [AUDIT-CHECKLIST.md](AUDIT-CHECKLIST.md), sections A and B.
 
+Stage 12 (Platform) also runs offline: durable state across restart, outbox crash recovery, leader lease, redaction, signed state and Slack signatures.
+
 ## 7. Live tier (only with real credentials, after approval)
 1. Use a **sandbox** Pipedrive account and a **test** Slack workspace/channel. Prepare tokens per [GO-LIVE.md](GO-LIVE.md) (Slack bot `xoxb-…`, optional app-level `xapp-…` with `connections:write`).
 2. Control tower → **Connect Pipedrive** (modal): real domain and token, account type **sandbox**; then connect Slack.

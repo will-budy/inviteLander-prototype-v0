@@ -277,6 +277,16 @@ export function createApp(d: Deps) {
         return c.body(null, 200)
     })
 
+    // Form funnel analytics: anonymous step events (a random per-visit id, no answers, no contact details). Always 204.
+    if (d.tower) app.post("/api/analytics", async (c) => {
+        const b = (await c.req.json().catch(() => null)) as { sid?: string; set?: string; step?: string; detail?: string } | null
+        if (!limiter.hit("analytics-ip:" + ip(c), 600, HOUR)) return c.body(null, 204)
+        const STEPS = ["view", "start", "phone", "code", "questions", "question", "submit", "done", "error"]
+        if (b && typeof b.sid === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(b.sid) && typeof b.step === "string" && STEPS.includes(b.step))
+            d.tower!.db.run("INSERT INTO funnel_events (at, sid, set_id, step, detail) VALUES (?, ?, ?, ?, ?)", new Date(now()).toISOString(), b.sid, getQuestionSet(String(b.set ?? "")) ? b.set : null, b.step, typeof b.detail === "string" ? b.detail.replace(/[^\w .:-]/g, "").slice(0, 60) : null)
+        return c.body(null, 204)
+    })
+
     // Requester-facing status page: unguessable token, plain-language state only (no personal data), rate-limited per IP.
     if (d.tower) app.get("/api/status/:token", (c) => {
         if (!limiter.hit("status-ip:" + ip(c), 120, HOUR)) return fail(c, 429, "rate_limited")

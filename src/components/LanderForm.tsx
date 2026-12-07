@@ -7,6 +7,7 @@ import { FormStyle } from "./fields.tsx"
 import { Questions } from "./Questions.tsx"
 import { CodeStep, PhoneStep } from "./Verify.tsx"
 import { mountCaptcha } from "../lib/captcha.ts"
+import { track } from "../lib/analytics.ts"
 
 type Phase = "phone" | "code" | "questions" | "done"
 
@@ -26,6 +27,8 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
     const [honeypot, setHoneypot] = useState("") // bots fill this; people never see it
     const [statusToken, setStatusToken] = useState("")
     const captchaEl = useRef<HTMLDivElement>(null)
+    useEffect(() => { track(set.id, "view") }, [set.id])
+    useEffect(() => { if (phase !== "done") track(set.id, phase) ; else track(set.id, "done") }, [phase])
     useEffect(() => { if (config?.captcha) mountCaptcha(captchaEl.current ?? document.createElement("div"), config.captcha) }, [config?.captcha?.provider])
 
     async function submit(tok: string, ans: Answers) {
@@ -33,13 +36,13 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
         const meta = { layout: settings.layout, choiceStyle: settings.choiceStyle, verify: settings.verify }
         try {
             const res = needsVerify ? await api<{ status?: string }>("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta }) : await api<{ status?: string }>("/lead", { questionSet: set.id, answers: ans, meta, website: honeypot })
-            setStatusToken(res.status ?? "")
+            setStatusToken(res.status ?? ""); track(set.id, "submit")
             setPhase("done")
         } catch (x) {
             if (x instanceof ApiError && x.status === 422) { setServerErrors(x.fields); setPhase("questions") }
             else if (x instanceof ApiError && x.status === 401) { setToken(""); setError("Your verification expired. Please verify your number again."); setPhase("phone") }
             else if (x instanceof ApiError && x.code === "rate_limited") setError("Too many attempts. Please try again later.")
-            else setError("Something went wrong. Please try again.")
+            else { setError("Something went wrong. Please try again."); track(set.id, "error", x instanceof ApiError ? x.code : "unknown") }
         } finally { setBusy(false) }
     }
 
@@ -56,7 +59,7 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
 
     return (
         <FormStyle.Provider value={{ marks: !!set.requiredMarks }}>
-        <div className="flow" data-phase={phase}>
+        <div className="flow" data-phase={phase} onFocusCapture={(e) => { track(set.id, "start"); const el = e.target as HTMLElement, q = el.closest("[data-qid]")?.getAttribute("data-qid") ?? (/^q-/.test(el.id) ? el.id.slice(2) : null); if (q) track(set.id, "question", q) }}>
             {error && <p className="flow-err" role="alert">{error}</p>}
             {config?.captcha?.provider === "turnstile" && phase !== "done" && <div ref={captchaEl} className="captcha" />}
             {phase === "phone" && <PhoneStep autoFocus={settings.verify === "first"} onSent={(p) => { setPhone(p); setError(""); setPhase("code") }} />}

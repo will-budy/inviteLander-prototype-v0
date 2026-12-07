@@ -48,3 +48,11 @@ Run id: ________  Tier: offline / live  Account tag: sandbox / production  Date:
 ## F. Sign-off
 - [ ] Open items listed with owner and next step: ______
 - [ ] Decision: stay offline / continue live testing / ready for activation (`invite-activation` skill)
+
+## F. Platform (P1-P8)
+
+- [ ] `npm test` is green and validation stage 12 passes (durability, outbox, lease, redaction, signatures).
+- [ ] Sign-in, roles and audit log behave per `test/auth.test.ts`; live Slack OIDC/install unverified until run with credentials.
+- [ ] Queue, lead drawer, Outcomes, Configuration (preset → diff → publish → undo, previews, Send to me) and Health tabs render with demo data.
+- [ ] Privacy erase dry run lists Pipedrive, Slack and local copies before anything is deleted.
+- [ ] Live-only items marked unverified in docs/DEPLOY.md are accepted or scheduled for sandbox runs.

@@ -109,3 +109,9 @@ test("validation routes are localhost-only and serve state/catalog/run", async (
     assert.equal(live.status, 400)
     const ex = await app.request(`http://localhost/validation/export?format=md&runId=${out.run.id}`); assert.match(await ex.text(), /Validation run/)
 })
+
+test("stage 12 (platform: durability, outbox recovery, redaction, signatures) passes offline", async () => {
+    const t = new Tower({ store: new MemoryStore() })
+    const run = await new ValidationService(t, undefined, undefined, 0).run({ tier: "offline", stages: [12] })
+    assert.equal(run.summary.fail, 0); assert.ok(run.summary.pass >= 2)
+})
