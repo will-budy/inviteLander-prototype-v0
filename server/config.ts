@@ -11,6 +11,7 @@ import { JobQueue } from "./outbox.ts"
 import { Runtime } from "./worker.ts"
 import { Health } from "./health.ts"
 import { logger } from "./log.ts"
+import { authFromEnv } from "./auth.ts"
 
 type Env = Record<string, string | undefined>
 
@@ -55,7 +56,10 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     const store = new SqliteStore(db, env.DATA_FILE ?? ".data/requests.json")   // an old requests.json is imported once
     const towerOn = env.TOWER ? env.TOWER === "on" : !production
     const queue = new JobQueue(db)
-    const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env) }) : undefined
+    const pdApp = env.PIPEDRIVE_CLIENT_ID && env.PIPEDRIVE_CLIENT_SECRET && env.PIPEDRIVE_REDIRECT_URI ? { clientId: env.PIPEDRIVE_CLIENT_ID, clientSecret: env.PIPEDRIVE_CLIENT_SECRET, redirectUri: env.PIPEDRIVE_REDIRECT_URI } : undefined
+    const slackApp = env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET && env.SLACK_INSTALL_REDIRECT_URI ? { clientId: env.SLACK_CLIENT_ID, clientSecret: env.SLACK_CLIENT_SECRET, redirectUri: env.SLACK_INSTALL_REDIRECT_URI } : undefined
+    const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env), pdApp, slackSigningSecret: env.SLACK_SIGNING_SECRET }) : undefined
+    const auth = tower ? authFromEnv(env, db, () => tower.configSnapshot()) : undefined
     if (tower) crmImpl = tower.dynamicCrm(crmImpl)
     const runtime = new Runtime({ db, store, crm: crmImpl, notifier, tower, log: (m, e) => logger.error(m, e) })
     if (tower) new Health(tower, db)
@@ -67,7 +71,7 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
         port: Number(env.PORT ?? 8873),
         deps: {
             sms: smsImpl, crm: crmImpl, notifier, tower,
-            store, runtime,
+            store, runtime, auth, oauth: { slack: slackApp, pipedrive: pdApp },
             secret,
             allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5273").split(",").map((s) => s.trim()).filter(Boolean),
             modes: { sms: sms === "fake" ? "fake" : "live", crm: crm === "fake" ? "fake" : "live", notify: notify === "fake" ? "fake" : "live" },

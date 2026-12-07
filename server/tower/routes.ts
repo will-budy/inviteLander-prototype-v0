@@ -7,9 +7,10 @@ import { buildMessage, sampleData } from "./messages.ts"
 import { ValidationService } from "../validation/service.ts"
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
-export function towerRoutes(t: Tower) {
+export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
     const app = new Hono()
     app.use("*", async (c, next) => {
+        if (o.loopbackOnly === false) return next()   // authenticated deployment: the session guard (server/auth.ts) protects these routes instead
         const host = (c.req.header("host") ?? "").replace(/:\d+$/, "")
         if (host && !LOCAL.test(host)) return c.json({ error: "control tower is localhost-only" }, 403)
         await next()

@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs"
 import { QUESTION_SETS, describeAnswer, type Field } from "../../shared/forms.ts"
 
-export type PdCreds = { companyDomain: string; apiToken: string }
+import type { PdOAuth } from "../oauth.ts"
+export type PdCreds = { companyDomain: string; apiToken: string; /** set when connected through OAuth: Bearer auth, refreshed automatically */ oauth?: PdOAuth }
 export type Meter = { calls: number; tokens: number; dailyLeft?: number; burstLimit?: number; burstRemaining?: number; lastAt?: string; lastError?: string }
 export type CallLog = { at: string; method: string; path: string; status: number; tokens: number }
 
@@ -21,12 +22,32 @@ export class PipedriveError extends Error {
 export class PipedriveClient {
     meter: Meter = { calls: 0, tokens: 0 }
     log: CallLog[] = []
+    /** Set by the owner for OAuth connections: exchanges the refresh token and persists the new pair. */
+    refresher?: (refreshToken: string) => Promise<PdOAuth>
+    onTokens?: (o: PdOAuth) => void
+    private refreshing?: Promise<void>
     constructor(public creds: PdCreds, private fetchImpl: typeof fetch = fetch) {}
     get base() { return `https://${this.creds.companyDomain}.pipedrive.com` }
 
+    private refreshOnce(): Promise<void> {
+        const o = this.creds.oauth; if (!o || !this.refresher) return Promise.reject(new PipedriveError(401, "POST", "/oauth/token", "OAuth token expired and no refresher is configured"))
+        return (this.refreshing ??= this.refresher(o.refreshToken).then((n) => { this.creds.oauth = n; this.onTokens?.(n) }).finally(() => { this.refreshing = undefined }))
+    }
+    /** All requests go through here: API token header, or Bearer with refresh-before-expiry and one retry after a 401. */
+    async send(url: string, init: RequestInit): Promise<Response> {
+        if (!this.creds.oauth) return this.fetchImpl(url, init)
+        if (this.creds.oauth.expiresAt - Date.now() < 60_000) await this.refreshOnce()
+        const go = () => { const h = new Headers(init.headers); h.delete("x-api-token"); h.set("Authorization", `Bearer ${this.creds.oauth!.accessToken}`); return this.fetchImpl(url, { ...init, headers: h }) }
+        const res = await go()
+        if (res.status !== 401) return res
+        await this.refreshOnce(); return go()
+    }
+    /** A fetch that authenticates like this client (used by the lander's CRM adapter). */
+    authedFetch = ((u: RequestInfo | URL, init?: RequestInit) => this.send(String(u), init ?? {})) as typeof fetch
+
     async call<T = any>(method: string, path: string, o: { query?: Record<string, string | number | boolean | undefined>; body?: unknown } = {}): Promise<{ data: T; extra: any }> {
         const q = Object.entries(o.query ?? {}).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&")
-        const res = await this.fetchImpl(this.base + path + (q ? "?" + q : ""), {
+        const res = await this.send(this.base + path + (q ? "?" + q : ""), {
             method, headers: { "x-api-token": this.creds.apiToken, "Content-Type": "application/json" }, body: o.body === undefined ? undefined : JSON.stringify(o.body),
         })
         const cost = tokenCost(method, path)

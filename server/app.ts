@@ -13,6 +13,9 @@ import { metrics } from "./metrics.ts"
 
 import type { Tower } from "./tower/service.ts"
 import { towerRoutes } from "./tower/routes.ts"
+import { Auth, AuthError, isRole, redactDeep } from "./auth.ts"
+import { getCookie, setCookie, deleteCookie } from "hono/cookie"
+import { pipedriveAuthUrl, pipedriveExchange, signState, slackExchange, slackInstallUrl, verifySlackSignature, verifyState, type AppCreds } from "./oauth.ts"
 
 export type Deps = {
     /** Optional local control tower: when its Slack rules are active it replaces the legacy notifier. */
@@ -31,6 +34,11 @@ export type Deps = {
     /** Durable outbox: when present, CRM + Slack work for a request is a retryable job instead of one inline attempt. */
     runtime?: Syncer
     now?: () => number
+    /** Sign in with Slack + roles + audit. Absent = legacy open mode (loopback-only tower), used by older tests. */
+    auth?: Auth
+    /** OAuth apps for one-click install: Slack (bot token) and Pipedrive (bearer + refresh). */
+    oauth?: { slack?: AppCreds; pipedrive?: AppCreds }
+    fetchImpl?: typeof fetch
 }
 
 const HOUR = 3_600_000
@@ -62,7 +70,7 @@ export function createApp(d: Deps) {
     const fail = (c: Context, status: 400 | 401 | 404 | 422 | 429 | 502, error: string, extra: object = {}) => c.json({ error, ...extra }, status)
     const log = (msg: string, err?: unknown) => logger.error(msg, err)
 
-    app.use("/api/*", cors({ origin: d.allowedOrigins, allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type"] }))
+    app.use("/api/*", cors({ origin: d.allowedOrigins, allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Content-Type", "X-CSRF-Token"], credentials: true }))
 
     app.use("/api/*", async (c, next) => { await next(); metrics.inc("http_requests_total", { status: String(c.res.status).slice(0, 1) + "xx" }) })
     app.get("/api/health", (c) => c.json({ ok: true }))
@@ -191,7 +199,73 @@ export function createApp(d: Deps) {
         return c.json({ ok: true })
     })
 
-    if (d.tower) app.route("/api/tower", towerRoutes(d.tower))
+    /* ---------- identity ---------- */
+    const auth = d.auth
+    if (auth) {
+        app.get("/api/auth/me", (c) => { const p = auth.principal(c); return c.json({ enabled: auth.enabled, loginConfigured: auth.loginConfigured, user: p?.user ?? null, csrf: p?.csrf ?? null }) })
+        app.get("/api/auth/login", (c) => {
+            try { const { url, state } = auth.loginUrl(); setCookie(c, "oauth_state", state, { ...auth.cookieOpts(), maxAge: 600 }); return c.redirect(url) } catch (e) { return c.json({ error: (e as Error).message }, (e as AuthError).status === 503 ? 503 : 400) }
+        })
+        app.get("/api/auth/callback", async (c) => {
+            if (c.req.query("error")) return c.redirect("/tower?login_error=" + encodeURIComponent(c.req.query("error")!))
+            try {
+                const r = await auth.finishLogin(c.req.query("code") ?? "", c.req.query("state") ?? "", getCookie(c, "oauth_state"))
+                deleteCookie(c, "oauth_state", { path: "/" }); setCookie(c, "sid", r.session.sid, { ...auth.cookieOpts(), maxAge: Math.floor((r.session.expires - now()) / 1000) })
+                return c.redirect("/tower")
+            } catch (e) { return c.redirect("/tower?login_error=" + encodeURIComponent((e as Error).message)) }
+        })
+        app.post("/api/auth/logout", (c) => { const sid = getCookie(c, "sid"); if (sid) auth.destroySession(sid); deleteCookie(c, "sid", { path: "/" }); return c.json({ ok: true }) })
+        app.use("/api/tower/*", auth.guard("/api/tower"))
+        if (d.devRoutes) app.use("/api/dev/*", auth.guard("/api/dev", { audit: false }))
+        app.get("/api/tower/users", (c) => c.json({ users: auth.users() }))
+        app.post("/api/tower/users/role", async (c) => {
+            const b = (await c.req.json().catch(() => ({}))) as { id?: number; role?: string }, me = auth.principal(c)!.user
+            try { if (!isRole(b.role)) return c.json({ error: "role must be viewer, agent or admin" }, 400); return c.json(auth.setRole(me, Number(b.id), b.role)) } catch (e) { return c.json({ error: (e as Error).message }, ((e as AuthError).status ?? 400) as 400) }
+        })
+        app.get("/api/tower/audit", (c) => c.json({ audit: auth.auditList(Number(c.req.query("limit") ?? 200)) }))
+
+        // One-click installs. Start = admin-only (returns the authorize URL); callback = admin session + signed state bound to that admin.
+        const oauthStart = (kind: "slack" | "pipedrive") => (c: Context) => {
+            const app_ = d.oauth?.[kind]; if (!app_) return c.json({ error: `${kind} OAuth app is not configured (${kind.toUpperCase()}_CLIENT_ID/_CLIENT_SECRET/_REDIRECT_URI)` }, 503)
+            const me = auth.principal(c)!.user, state = signState(d.secret, kind, me.id, now())
+            return c.json({ url: kind === "slack" ? slackInstallUrl(app_, state) : pipedriveAuthUrl(app_, state) })
+        }
+        app.get("/api/tower/slack/oauth/start", oauthStart("slack"))
+        app.get("/api/tower/pipedrive/oauth/start", oauthStart("pipedrive"))
+        const oauthCallback = (kind: "slack" | "pipedrive") => async (c: Context) => {
+            const back = (q: string) => c.redirect(`/tower?tab=${kind === "slack" ? "slack" : "setup"}&${q}`), p = auth.principal(c)
+            if (!p) return c.redirect("/tower?login_error=" + encodeURIComponent("Sign in first, then connect again"))
+            if (p.user.role !== "admin") return back("oauth_error=" + encodeURIComponent("Only admins can connect integrations"))
+            if (c.req.query("error")) return back("oauth_error=" + encodeURIComponent(c.req.query("error")!))
+            if (!verifyState(d.secret, c.req.query("state"), kind, p.user.id, now())) return back("oauth_error=" + encodeURIComponent("Connection state expired or did not match; start again"))
+            const app_ = d.oauth?.[kind]; if (!app_ || !d.tower) return back("oauth_error=not%20configured")
+            try {
+                if (kind === "slack") { const r = await slackExchange(app_, c.req.query("code") ?? "", d.fetchImpl); await d.tower.connectSlack({ botToken: r.botToken, remember: true }); auth.audit(p.user.email, "slack.install", r.teamName || r.teamId, undefined, 200, { scope: r.scope }) }
+                else { const r = await pipedriveExchange(app_, c.req.query("code") ?? "", d.fetchImpl, now()); await d.tower.connectPipedrive({ oauth: r, remember: true }); auth.audit(p.user.email, "pipedrive.install", r.apiDomain, undefined, 200) }
+                return back("connected=" + kind)
+            } catch (e) { auth.audit(p.user.email, `${kind}.install`, undefined, undefined, 400, { error: (e as Error).message }); return back("oauth_error=" + encodeURIComponent((e as Error).message)) }
+        }
+        app.get("/api/slack/oauth/callback", oauthCallback("slack"))
+        app.get("/api/pipedrive/oauth/callback", oauthCallback("pipedrive"))
+    }
+
+    // Slack HTTP interactivity (Request URL for button clicks when Socket Mode is not used, e.g. several instances behind a load balancer).
+    // Verified by signature + 5-minute window; processed inline up to 2.5s (Slack expects a reply in 3s), retries de-duplicated.
+    if (d.tower) app.post("/api/slack/interactivity", async (c) => {
+        const raw = await c.req.text()
+        const v = verifySlackSignature(d.tower!.slackSigningSecret(), c.req.header("x-slack-request-timestamp"), c.req.header("x-slack-signature"), raw, now())
+        if (!v.ok) { metrics.inc("slack_interactivity_rejected_total", { reason: v.reason.replace(/\W+/g, "_") }); return c.json({ error: v.reason }, 401) }
+        let payload: any = null; try { payload = JSON.parse(new URLSearchParams(raw).get("payload") ?? "null") } catch { /* handled below */ }
+        if (!payload || typeof payload !== "object") return c.json({ error: "bad payload" }, 400)
+        const key = String(payload.trigger_id ?? `${payload.container?.message_ts ?? ""}:${payload.actions?.[0]?.action_ts ?? ""}`), seen = d.tower!.db.kvGet<string[]>("slack.seen") ?? []
+        if (seen.includes(key)) return c.body(null, 200)   // Slack retry of something already handled
+        d.tower!.db.kvSet("slack.seen", [...seen, key].slice(-300))
+        const work = d.tower!.interactive(payload).catch((e) => logger.error("interactivity failed", e))
+        await Promise.race([work, new Promise((r) => setTimeout(r, 2500))])
+        return c.body(null, 200)
+    })
+
+    if (d.tower) app.route("/api/tower", towerRoutes(d.tower, { loopbackOnly: !auth?.enabled }))
     // Pipedrive webhook receiver: reachable from outside (tunnel), so it is not behind the tower's localhost guard; it needs HTTP basic auth.
     if (d.tower) {
         let win = { at: Date.now(), n: 0 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { api } from "../lib/api.ts"
+import { api, setCsrf } from "../lib/api.ts"
 
 export type PdView = { connected: boolean; demo: boolean; domain?: string; user?: { name: string; email: string; company?: string }; mapping: null | { labels: number; fields: number; setupAt: string }; forwardSubmissions: boolean; meter?: { calls: number; tokens: number; dailyLeft?: number; burstRemaining?: number; burstLimit?: number }; remembered: boolean }
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string }
@@ -12,6 +12,16 @@ export type Delivery = { id: string; at: string; kind: "message" | "action"; rul
 
 export const t = (path: string, body?: unknown) => api<any>("/tower" + path, body)
 export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export type Me = { enabled: boolean; loginConfigured: boolean; user: null | { id: number; email: string; name: string; role: "viewer" | "agent" | "admin" }; csrf: string | null }
+/** Who is signed in. `enabled: false` means development mode (no sign-in, local admin). */
+export function useMe() {
+    const [me, setMe] = useState<Me | null>(null)
+    const load = useCallback(async () => { try { const m = await api<Me>("/auth/me"); setCsrf(m.csrf ?? ""); setMe(m) } catch { setMe(null) } }, [])
+    useEffect(() => { void load(); const f = () => void load(); window.addEventListener("tower-signin", f); return () => window.removeEventListener("tower-signin", f) }, [load])
+    return { me, reload: load }
+}
+export const canDo = (me: Me | null, role: "viewer" | "agent" | "admin") => !me?.user ? false : ({ viewer: 1, agent: 2, admin: 3 })[me.user.role] >= ({ viewer: 1, agent: 2, admin: 3 })[role]
 
 export function useTowerState() {
     const [state, setState] = useState<TowerState | null>(null)

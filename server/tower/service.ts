@@ -20,6 +20,7 @@ import { Db as DbClass } from "../db/db.ts"
 import { JobQueue, classifyFailure } from "../outbox.ts"
 import { metrics } from "../metrics.ts"
 import type { Runtime } from "../worker.ts"
+import { domainOf, pipedriveRefresh, type AppCreds, type PdOAuth } from "../oauth.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
 export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed" | "queued"; jobKey?: string; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData
@@ -27,7 +28,7 @@ export type Delivery = { id: string; at: string; kind: "message" | "action"; rul
 
 type Persisted = {
     templates: Template[]; rules: Rule[]; deliveries: Delivery[]; mapping?: Mapping; forwardSubmissions: boolean; remember: boolean; auto?: AutoState
-    pd?: { companyDomain: string; apiToken: string; demo: boolean }; slack?: { botToken: string; appToken?: string; demo: boolean }
+    pd?: { companyDomain: string; apiToken: string; demo: boolean; oauth?: PdOAuth }; slack?: { botToken: string; appToken?: string; signingSecret?: string; demo: boolean }
 }
 const DEFAULT_RULE_ID = "default-leads"
 const id = () => crypto.randomUUID().slice(0, 8)
@@ -54,7 +55,7 @@ export class Tower {
     attachRuntime(r: Runtime) { this.runtime = r }
     private pendingPoll?: NonNullable<Persisted["auto"]>["poll"]
     /** `db` = durable SQLite state (preferred). `file` = the older single-JSON-file mode (still used by tests). `legacyFile` is imported into an empty db once. */
-    constructor(private o: { store: Store; file?: string; db?: Db; queue?: JobQueue; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
+    constructor(private o: { store: Store; file?: string; db?: Db; queue?: JobQueue; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any; /** Pipedrive OAuth app, needed to refresh tokens */ pdApp?: AppCreds; /** fallback Slack signing secret (env) */ slackSigningSecret?: string } ) {
         this.db = o.db ?? new DbClass(":memory:"); this.queue = o.queue ?? new JobQueue(this.db, () => this.now())
         if (o.db) this.loadDb()
         else if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
@@ -105,19 +106,23 @@ export class Tower {
     clicks = 0
 
     /* ---------- Pipedrive ---------- */
-    async connectPipedrive(a: { demo?: boolean; companyDomain?: string; apiToken?: string; remember?: boolean; forward?: boolean; env?: "sandbox" | "production" }) {
+    async connectPipedrive(a: { demo?: boolean; companyDomain?: string; apiToken?: string; oauth?: PdOAuth; remember?: boolean; forward?: boolean; env?: "sandbox" | "production" }) {
         let client: PipedriveClient
         if (a.demo) { this.pdDemo = fakePipedrive(); client = new PipedriveClient({ companyDomain: "demo", apiToken: "demo-token" }, this.recorder.wrap(this.pdDemo.fetch, "pipedrive")) }
         else {
-            const domain = String(a.companyDomain ?? "").trim().replace(/^https?:\/\//, "").replace(/\.pipedrive\.com.*$/, "")
+            const domain = String(a.oauth ? domainOf(a.oauth.apiDomain) : a.companyDomain ?? "").trim().replace(/^https?:\/\//, "").replace(/\.pipedrive\.com.*$/, "")
             if (!/^[a-z0-9-]{1,63}$/i.test(domain)) throw new Error("Company domain looks wrong. Use the part before .pipedrive.com (e.g. acme).")
-            if (!a.apiToken?.trim()) throw new Error("API token is required.")
-            this.pdDemo = undefined; client = new PipedriveClient({ companyDomain: domain, apiToken: a.apiToken.trim() }, this.recorder.wrap(this.fx(), "pipedrive"))
+            if (!a.oauth && !a.apiToken?.trim()) throw new Error("API token is required.")
+            this.pdDemo = undefined; client = new PipedriveClient({ companyDomain: domain, apiToken: a.oauth ? "" : a.apiToken!.trim(), oauth: a.oauth }, this.recorder.wrap(this.fx(), "pipedrive"))
+            if (a.oauth) {
+                const app = this.o.pdApp; if (app) client.refresher = (rt) => pipedriveRefresh(app, rt, this.fx())
+                client.onTokens = (n) => { if (this.s.pd) { this.s.pd.oauth = n; this.save() } }
+            }
         }
         const me = (await client.call<{ id?: number; name: string; email: string; company_name?: string }>("GET", "/api/v1/users/me")).data // proves token + domain
         this.pd = client; this.pdMe = { id: me.id, name: me.name, email: me.email, company: me.company_name }
         this.envTag = a.demo ? "sandbox" : a.env === "sandbox" ? "sandbox" : "production"
-        this.s.pd = { companyDomain: client.creds.companyDomain, apiToken: client.creds.apiToken, demo: !!a.demo }
+        this.s.pd = { companyDomain: client.creds.companyDomain, apiToken: client.creds.apiToken, demo: !!a.demo, oauth: client.creds.oauth }
         this.s.remember = !!a.remember; this.s.forwardSubmissions = a.demo ? true : !!a.forward
         this.users = await listUsers(client); this.syncAllowedKeys()
         if (a.demo) { await this.setup(); await this.seedDemo() } else if (this.s.mapping) { /* reuse saved mapping */ }
@@ -149,7 +154,7 @@ export class Tower {
         const self = this
         const real = (): Crm | undefined => {
             if (!self.pd || !self.s.forwardSubmissions) return undefined
-            return pipedriveCrm(self.pd.creds, self.pdDemo?.fetch ?? self.fx(), () => self.s.mapping)
+            return pipedriveCrm(self.pd.creds, self.pdDemo?.fetch ?? self.pd.authedFetch, () => self.s.mapping)
         }
         return { createLead: (r) => (real() ?? base).createLead(r), updateLead: (ref, r) => (real() ?? base).updateLead(ref, r) }
     }
@@ -186,7 +191,7 @@ export class Tower {
     }
 
     /* ---------- Slack ---------- */
-    async connectSlack(a: { demo?: boolean; botToken?: string; appToken?: string; remember?: boolean }) {
+    async connectSlack(a: { demo?: boolean; botToken?: string; appToken?: string; signingSecret?: string; remember?: boolean }) {
         let c: SlackClient
         if (a.demo) { this.slackDemo = fakeSlack(); c = new SlackClient("xoxb-demo", this.recorder.wrap(this.slackDemo.fetch, "slack")) }
         else {
@@ -196,7 +201,7 @@ export class Tower {
         }
         const t = await c.authTest()
         this.slack = c; this.slackInfo = { team: t.team, bot: t.user }
-        this.s.slack = { botToken: c.token, appToken: a.appToken?.trim() || undefined, demo: !!a.demo }; this.s.remember = this.s.remember || !!a.remember
+        this.s.slack = { botToken: c.token, appToken: a.appToken?.trim() || undefined, signingSecret: a.signingSecret?.trim() || this.s.slack?.signingSecret, demo: !!a.demo }; this.s.remember = this.s.remember || !!a.remember
         this.socket?.stop(); this.socket = undefined; this.socketStatus = "off"
         if (this.s.slack.appToken && !a.demo) await this.startSocket()
         this.save()
@@ -341,16 +346,24 @@ export class Tower {
         await this.interactive({ type: "block_actions", user: { id: slackUser }, channel: { id: d.channel }, message: { ts: d.ts }, actions: [{ action_id: action, value: JSON.stringify({ lead: d.leadId }) }] })
     }
 
+    /** Configuration an operator can change, for the audit log's before/after (credentials are never included; redaction is applied again on write). */
+    configSnapshot(): Record<string, unknown> {
+        const a = this.s.auto
+        return { rules: this.s.rules, templates: this.s.templates, forwardSubmissions: this.s.forwardSubmissions, auto: a ? { ...a, poll: undefined, remind: undefined, claims: undefined, queue: undefined, people: a.people } : undefined,
+            pipedrive: this.s.pd ? { domain: this.s.pd.companyDomain, demo: this.s.pd.demo, oauth: !!this.s.pd.oauth } : null, slack: this.s.slack ? { demo: this.s.slack.demo, socket: !!this.s.slack.appToken, signing: !!this.s.slack.signingSecret } : null }
+    }
+    slackSigningSecret() { return this.s.slack?.signingSecret || this.o.slackSigningSecret }
+
     /* ---------- views (never include secrets) ---------- */
-    pdView() { return { connected: !!this.pd, demo: !!this.pdDemo, env: this.envTag, live: this.pdLive(), domain: this.pd?.creds.companyDomain, user: this.pdMe, mapping: this.s.mapping ? { labels: Object.keys(this.s.mapping.labelIds).length, fields: Object.keys(this.s.mapping.fieldKeys).length, setupAt: this.s.mapping.setupAt } : null, forwardSubmissions: this.s.forwardSubmissions, meter: this.pd?.meter, remembered: this.s.remember && !!this.s.pd } }
-    slackView() { return { connected: !!this.slack, demo: !!this.slackDemo, live: this.slackLive(), team: this.slackInfo?.team, bot: this.slackInfo?.bot, buttons: this.socketStatus, buttonsConfigured: !!this.s.slack?.appToken || !!this.slackDemo, socketError: this.socket?.lastError || undefined, rules: this.s.rules, templates: this.s.templates, auto: this.s.auto, activeRules: this.s.rules.filter((r) => r.enabled).length } }
+    pdView() { return { connected: !!this.pd, oauth: !!this.s.pd?.oauth, demo: !!this.pdDemo, env: this.envTag, live: this.pdLive(), domain: this.pd?.creds.companyDomain, user: this.pdMe, mapping: this.s.mapping ? { labels: Object.keys(this.s.mapping.labelIds).length, fields: Object.keys(this.s.mapping.fieldKeys).length, setupAt: this.s.mapping.setupAt } : null, forwardSubmissions: this.s.forwardSubmissions, meter: this.pd?.meter, remembered: this.s.remember && !!this.s.pd } }
+    slackView() { return { connected: !!this.slack, signing: !!this.slackSigningSecret(), demo: !!this.slackDemo, live: this.slackLive(), team: this.slackInfo?.team, bot: this.slackInfo?.bot, buttons: this.socketStatus, buttonsConfigured: !!this.s.slack?.appToken || !!this.slackDemo, socketError: this.socket?.lastError || undefined, rules: this.s.rules, templates: this.s.templates, auto: this.s.auto, activeRules: this.s.rules.filter((r) => r.enabled).length } }
     view() { return { pipedrive: this.pdView(), slack: this.slackView(), fieldSpecs: fieldSpecs().length } }
 
     /** Re-connect from a remembered local file at startup (real credentials only). */
     async restore() {
         const { pd, slack } = this.s
-        if (pd && !pd.demo) await this.connectPipedrive({ companyDomain: pd.companyDomain, apiToken: pd.apiToken, remember: true, forward: this.s.forwardSubmissions }).catch(() => undefined)
-        if (slack && !slack.demo) await this.connectSlack({ botToken: slack.botToken, appToken: slack.appToken, remember: true }).catch(() => undefined)
+        if (pd && !pd.demo) await this.connectPipedrive({ companyDomain: pd.companyDomain, apiToken: pd.apiToken, oauth: pd.oauth, remember: true, forward: this.s.forwardSubmissions }).catch(() => undefined)
+        if (slack && !slack.demo) await this.connectSlack({ botToken: slack.botToken, appToken: slack.appToken, signingSecret: slack.signingSecret, remember: true }).catch(() => undefined)
     }
 }
 export { QUESTION_SETS }

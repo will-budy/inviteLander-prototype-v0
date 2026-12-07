@@ -46,10 +46,11 @@ export function fakePipedrive(opts: {
     const handler = async (url: string, init: RequestInit = {}): Promise<Response> => {
         if (opts.latency) await new Promise((r) => setTimeout(r, opts.latency))
         const u = new URL(url), method = String(init.method ?? "GET"), path = u.pathname, q = u.searchParams
-        const headers = (init.headers ?? {}) as Record<string, string>
+        const hh = new Headers(init.headers as HeadersInit | undefined), headers: Record<string, string> = Object.fromEntries(hh.entries())
         calls++; cur = { method, path }
         const injected = opts.inject?.(method, path, calls); if (injected) return injected
-        if (!headers["x-api-token"] || headers["x-api-token"] === "bad-token") return err(401, "unauthorized access")
+        const bearer = /^Bearer (.+)$/.exec(headers["authorization"] ?? "")?.[1], tokenOk = (headers["x-api-token"] && headers["x-api-token"] !== "bad-token") || (bearer && bearer !== "bad")
+        if (!tokenOk) return err(401, "unauthorized access")
         if (opts.restrict === "read-only" && method !== "GET") return err(403, "You do not have permission to perform this action")
         const body: Json = init.body ? JSON.parse(String(init.body)) : {}
         let m: RegExpMatchArray | null
