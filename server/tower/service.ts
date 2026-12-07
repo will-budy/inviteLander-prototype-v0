@@ -20,6 +20,10 @@ import { Db as DbClass } from "../db/db.ts"
 import { JobQueue, classifyFailure } from "../outbox.ts"
 import { metrics } from "../metrics.ts"
 import type { Runtime } from "../worker.ts"
+import { Lifecycle, defaultLifecycle, type State } from "./lifecycle.ts"
+import { Privacy } from "../privacy.ts"
+import type { Messenger } from "../messenger.ts"
+import { Ownership, defaultOwnership, type LeadFacts } from "./ownership.ts"
 import { domainOf, pipedriveRefresh, type AppCreds, type PdOAuth } from "../oauth.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
@@ -39,6 +43,12 @@ export class Tower {
     slack?: SlackClient; slackDemo?: ReturnType<typeof fakeSlack>; slackInfo?: { team: string; bot: string }; socket?: SocketRunner; socketStatus: SocketStatus = "off"
     users: PdUser[] = []
     automation: Automation
+    ownership: Ownership
+    lifecycle: Lifecycle
+    privacy: Privacy
+    messenger?: Messenger
+    /** Public base URL of this deployment (status links, provider callbacks) */
+    publicUrl?: string
     now = () => Date.now()
     /** Every Pipedrive/Slack call made through the tower (and the validation suite) is recorded here. */
     recorder = new CallRecorder()
@@ -55,13 +65,20 @@ export class Tower {
     attachRuntime(r: Runtime) { this.runtime = r }
     private pendingPoll?: NonNullable<Persisted["auto"]>["poll"]
     /** `db` = durable SQLite state (preferred). `file` = the older single-JSON-file mode (still used by tests). `legacyFile` is imported into an empty db once. */
-    constructor(private o: { store: Store; file?: string; db?: Db; queue?: JobQueue; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any; /** Pipedrive OAuth app, needed to refresh tokens */ pdApp?: AppCreds; /** fallback Slack signing secret (env) */ slackSigningSecret?: string } ) {
+    constructor(private o: { store: Store; file?: string; db?: Db; queue?: JobQueue; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any; /** Pipedrive OAuth app, needed to refresh tokens */ pdApp?: AppCreds; /** fallback Slack signing secret (env) */ slackSigningSecret?: string; messenger?: Messenger; publicUrl?: string } ) {
         this.db = o.db ?? new DbClass(":memory:"); this.queue = o.queue ?? new JobQueue(this.db, () => this.now())
         if (o.db) this.loadDb()
         else if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
         const d = defaultAuto(), a = this.s.auto ?? d
         this.s.auto = { ...d, ...a, alerts: { ...d.alerts, ...a.alerts }, limits: { ...d.limits, ...a.limits }, reminders: { ...d.reminders, ...a.reminders }, digest: { ...d.digest, ...a.digest }, events: { ...d.events, ...a.events, poll: { ...d.events.poll, ...a.events?.poll } } }
         if (this.pendingPoll) this.s.auto = { ...this.s.auto!, poll: this.pendingPoll }
+        this.s.auto.ownership = { ...defaultOwnership(), ...this.s.auto.ownership }
+        this.ownership = new Ownership({ state: () => this.s.auto!.ownership, users: () => this.users, defaultId: () => this.automation.defaultOwner().id, now: () => this.now(), save: () => this.save(),
+            loads: async () => { const { rows } = await this.requests(); const m: Record<number, number> = {}; for (const r of rows) if (!r.archived && r.ownerId != null) m[r.ownerId] = (m[r.ownerId] ?? 0) + 1; return m } })
+        this.s.auto.lifecycle = { ...defaultLifecycle(), ...this.s.auto.lifecycle, confirmation: { ...defaultLifecycle().confirmation, ...this.s.auto.lifecycle?.confirmation }, invite: { ...defaultLifecycle().invite, ...this.s.auto.lifecycle?.invite } }
+        this.s.auto.privacy = { ...this.s.auto.privacy, retentionDays: this.s.auto.privacy?.retentionDays ?? 0 }
+        this.messenger = o.messenger; this.publicUrl = o.publicUrl
+        this.lifecycle = new Lifecycle(this); this.privacy = new Privacy(this, o.store)
         this.automation = new Automation(this)
     }
     private loadDb() {
@@ -156,8 +173,53 @@ export class Tower {
             if (!self.pd || !self.s.forwardSubmissions) return undefined
             return pipedriveCrm(self.pd.creds, self.pdDemo?.fetch ?? self.pd.authedFetch, () => self.s.mapping)
         }
-        return { createLead: (r) => (real() ?? base).createLead(r), updateLead: (ref, r) => (real() ?? base).updateLead(ref, r) }
+        return {
+            createLead: async (r) => {
+                const rl = real(); if (!rl || !self.pd) return base.createLead(r)
+                const pick = await self.ownership.pick(self.factsOf(r)), m = self.s.mapping
+                const crm = pick.ownerId != null && m ? pipedriveCrm(self.pd.creds, self.pdDemo?.fetch ?? self.pd.authedFetch, () => ({ ...m, ownerId: pick.ownerId })) : rl   // the owner goes in the create call itself
+                const ref = await crm.createLead(r)
+                if (pick.ownerId != null) {
+                    if (!m) { self.automation.noteWrite(ref.id, { owner_id: pick.ownerId }); await runAction(self.pd, "assign", ref.id, { ownerId: pick.ownerId }) }   // no mapping: set the owner right after
+                    ref.ownerId = pick.ownerId; self.ownership.record(ref.id, pick.ownerId)
+                    self.logEvent(ref.id, "assigned", { data: { ownerId: pick.ownerId, rule: pick.ruleId, steps: pick.steps } })
+                }
+                return ref
+            },
+            updateLead: (ref, r) => (real() ?? base).updateLead(ref, r),
+        }
     }
+
+    /** What the ownership rules look at: track, verified, and each answer both raw (option ids) and as shown (labels). */
+    factsOf(r: InviteRequest): LeadFacts {
+        const set = getQuestionSet(r.source.questionSet), answers: Record<string, unknown> = {}
+        for (const f of set?.fields ?? []) { const raw = (r.answers as Record<string, unknown>)[f.id]; if (raw == null || raw === "") continue; answers[f.id] = [raw, describeAnswer(f, raw as never)] }
+        return { track: set?.track ?? "invite", verified: r.verified, answers }
+    }
+    /** Append to the lead timeline (also what the work queue and outcomes dashboard read). */
+    logEvent(leadId: string, kind: string, o: { actor?: string; data?: unknown } = {}) {
+        const at = new Date(this.now()).toISOString()
+        try { this.db.run("INSERT INTO lead_events (lead_id, at, kind, actor, data) VALUES (?, ?, ?, ?, ?)", leadId, at, kind, o.actor ?? null, o.data === undefined ? null : JSON.stringify(o.data)) } catch { /* the timeline must never break the flow it observes */ }
+        for (const f of this.bus) { try { f({ leadId, at, kind, actor: o.actor, data: o.data }) } catch { /* listener failure is its own problem */ } }
+    }
+    requestByKey(key: string) { return this.o.store.get(key) }
+    /** Remove a person's local traces: deliveries, timeline, messages, lifecycle, reminder/claim/ownership state. */
+    scrub(leadIds: Set<string>, q: { phone?: string }) {
+        const ids = [...leadIds], marks = ids.map(() => "?").join(",") || "''"
+        this.s.deliveries = this.s.deliveries.filter((d) => !(d.leadId && leadIds.has(d.leadId)))
+        this.db.run(`DELETE FROM deliveries WHERE lead_id IN (${marks})`, ...ids); this.db.run(`DELETE FROM lead_events WHERE lead_id IN (${marks})`, ...ids)
+        this.db.run(`DELETE FROM messages WHERE lead_id IN (${marks})`, ...ids)
+        const p = String(q.phone ?? "").replace(/\D/g, "").slice(-10); if (p.length >= 7) this.db.run("DELETE FROM messages WHERE substr(replace(to_addr,'+',''), -10) = ?", p)
+        this.dropLifecycle(leadIds)
+        this.db.run(`DELETE FROM jobs WHERE status != 'done' AND kind IN ('pd.note') AND ${ids.length ? `(${ids.map(() => "payload LIKE ?").join(" OR ")})` : "0"}`, ...ids.map((i) => `%"${i}"%`))
+        this.save()
+    }
+    dropLifecycle(leadIds: Set<string>) {
+        for (const id of leadIds) {
+            this.db.run("DELETE FROM lifecycle WHERE lead_id = ? OR req_id = ?", id, id); delete this.s.auto!.remind[id]; delete this.s.auto!.claims[id]; delete this.s.auto!.ownership.assigned[id]
+        }
+    }
+    readonly bus = new Set<(e: { leadId: string; at: string; kind: string; actor?: string; data?: unknown }) => void>()
 
     async requests(includeArchived = false) {
         if (!this.pd) throw new Error("Connect Pipedrive first.")
@@ -179,12 +241,16 @@ export class Tower {
     }
     /** Remember our own write so the poller/webhook does not announce it back to Slack. */
     private echo(key: string, lead: string, arg: { ownerId?: number } = {}) { const f: Record<string, unknown> = key === "assign" ? { owner_id: arg.ownerId } : key === "labels" ? { label_ids: undefined } : key === "archive" ? { is_archived: true } : key === "unarchive" ? { is_archived: false } : {}; if (Object.keys(f).length) this.automation.noteWrite(lead, f) }
-    async act(key: ActionKey, leadIds: string[], arg: { ownerId?: number; labelIds?: string[]; text?: string; reason?: string }) {
+    async act(key: ActionKey, leadIds: string[], arg: { ownerId?: number; labelIds?: string[]; text?: string; reason?: string }, actor?: string) {
         if (!this.pd) throw new Error("Connect Pipedrive first.")
         if (!ACTIONS.some((a) => a.key === key)) throw new Error("Unknown action")
         const results: { id: string; ok: boolean; error?: string }[] = []
         for (const lid of leadIds) {
-            try { this.echo(key, lid, arg); await runAction(this.pd, key, lid, arg); results.push({ id: lid, ok: true }) }
+            try {
+                this.echo(key, lid, arg); await runAction(this.pd, key, lid, arg); results.push({ id: lid, ok: true })
+                this.logEvent(lid, `action.${key}`, { actor, data: { ownerId: arg.ownerId, reason: arg.reason, text: arg.text?.slice(0, 200) } })
+                if (key === "assign") this.lifecycle.advance(lid, "claimed", { actor, note: "assigned in the control tower" })
+            }
             catch (e) { results.push({ id: lid, ok: false, error: e instanceof Error ? e.message : String(e) }) }
         }
         return results
@@ -239,6 +305,7 @@ export class Tower {
             const r = await postWithRecovery(this.slack, rule.channel, msg.text, msg.blocks)
             d.status = "sent"; d.ts = r.ts; delete d.error
             d.permalink = await this.slack.permalink(rule.channel, r.ts).then((x) => x.permalink).catch(() => undefined)
+            if (data.leadId) this.logEvent(data.leadId, "slack.posted", { data: { channel: rule.channelName, purpose: d.purpose } })
         } catch (e) {
             const c = classifyFailure(e); d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e)
             d.status = c.permanent ? "failed" : "queued"   // transient (rate limit, 5xx, network): the outbox retries with backoff
@@ -252,8 +319,8 @@ export class Tower {
     /** Called by the lander's submit path. Evaluates every enabled rule; failures are logged, never thrown. */
     async onRequest(r: InviteRequest, crm: { id: string; url?: string } | undefined, kind: "new" | "updated", jobKey?: string) {
         const track = getQuestionSet(r.source.questionSet)?.track ?? "invite"
-        const def = this.automation.defaultOwner()
-        const data: NotifyData = { ...fromInvite(r, crm, def.name), ownerId: def.id }
+        const def = this.automation.defaultOwner(), ownerId = (r.crm as { ownerId?: number } | undefined)?.ownerId ?? def.id, ownerName = this.users.find((u) => u.id === ownerId)?.name ?? def.name
+        const data: NotifyData = { ...fromInvite(r, crm, ownerName), ownerId }
         const out: Delivery[] = []
         for (const rule of this.s.rules) {
             if (!rule.enabled || !rule.events.includes(kind)) continue
@@ -332,7 +399,7 @@ export class Tower {
                 const cur = ((await this.pd.call<any>("GET", `/api/v1/leads/${lead}`)).data ?? {}).owner_id as number | undefined, def = this.automation.defaultOwner().id
                 if (cur != null && cur !== def && cur !== owner.id) { const who = this.users.find((u) => u.id === cur)?.name ?? `user ${cur}`; await say(`Already claimed by ${who}.`); return log("failed", "claim", `already claimed by ${who}`) }
                 this.echo("assign", lead, { ownerId: owner.id }); await runAction(this.pd, "assign", lead, { ownerId: owner.id })
-                this.s.auto!.claims[lead] = { by: owner.name, at: new Date(this.now()).toISOString() }; this.automation.stopReminders(lead, "claimed")
+                this.s.auto!.claims[lead] = { by: owner.name, at: new Date(this.now()).toISOString() }; this.automation.stopReminders(lead, "claimed"); this.logEvent(lead, "claimed", { actor: owner.name, data: { via: "slack" } }); this.lifecycle.advance(lead, "claimed", { actor: owner.name })
                 await redrawAll(`✅ Claimed by <@${user}> (${owner.name})`, owner.name); log("sent", `claimed by ${owner.name}`)
             } else {
                 this.echo("archive", lead); await runAction(this.pd, "archive", lead, { reason: "archived from Slack" }); this.automation.stopReminders(lead, "archived")

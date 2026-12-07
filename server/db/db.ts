@@ -29,6 +29,11 @@ export const MIGRATIONS: string[] = [
      CREATE TABLE saved_views (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT NOT NULL, json TEXT NOT NULL);
      CREATE TABLE funnel_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, sid TEXT NOT NULL, set_id TEXT, step TEXT NOT NULL, detail TEXT);
      CREATE TABLE messages (id TEXT PRIMARY KEY, lead_id TEXT, direction TEXT, kind TEXT, to_addr TEXT, provider_id TEXT, status TEXT, at TEXT, json TEXT);`,
+    // 6: request lifecycle + public status tokens; message lookups
+    `CREATE TABLE lifecycle (req_id TEXT PRIMARY KEY, lead_id TEXT, req_key TEXT NOT NULL, state TEXT NOT NULL, token TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, invited_at TEXT);
+     CREATE INDEX lifecycle_lead ON lifecycle(lead_id);
+     CREATE INDEX messages_lead ON messages(lead_id);
+     CREATE INDEX messages_provider ON messages(provider_id);`,
 ]
 
 export class Db {

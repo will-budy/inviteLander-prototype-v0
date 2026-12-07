@@ -1,6 +1,8 @@
 /* Slack automation for the control tower: per-person routing (@here, owner mention, owner DM), repeat-submission
    threads, stale-unclaimed-lead reminders with escalation, a digest, and Pipedrive-side events (polling first,
    webhook receiver as the second transport) with echo suppression. Pure helpers are exported for tests. */
+import { defaultLifecycle, type LifecycleSettings } from "./lifecycle.ts"
+import { defaultOwnership, type OwnershipState, type OwnRule } from "./ownership.ts"
 import { timingSafeEqual } from "node:crypto"
 import { z } from "zod"
 import type { Tower, Delivery, Rule } from "./service.ts"
@@ -30,6 +32,9 @@ export type AutoState = {
     poll?: { since?: string; dealsSince?: string; snap: Record<string, { ownerId: number | null; labels: string; archived: boolean; title: string }>; dealSnap: Record<string, { stage: unknown; status: unknown; owner: unknown }> }
     remind: Record<string, { sent: number[]; tries?: Record<string, number>; snoozeUntil?: string; stopped?: string }>
     claims: Record<string, { by: string; at: string }>
+    ownership: OwnershipState
+    lifecycle: LifecycleSettings
+    privacy: { retentionDays: number }   // 0 = keep (our copies only)
     lastDigestDay?: string
 }
 export const EVENT_KINDS = ["lead.created", "lead.owner_changed", "lead.labels_changed", "lead.archived", "lead.unarchived", "lead.deleted", "deal.created", "deal.stage_changed", "deal.status_changed", "deal.deleted", "note.created"] as const
@@ -38,7 +43,7 @@ export const defaultAuto = (): AutoState => ({
     reminders: { enabled: false, businessOnly: true, steps: [{ afterMin: 30, action: "thread" }, { afterMin: 120, action: "dm" }, { afterMin: 1440, action: "escalate" }], hours: { tz: "America/Los_Angeles", start: 9, end: 18, days: [1, 2, 3, 4, 5] }, escalation: { target: "el-jefe" }, snoozeMin: 120, tickMin: 5 },
     digest: { enabled: false, hour: 9, days: [1, 2, 3, 4, 5], channel: "", channelName: "" },
     events: { poll: { enabled: false, intervalMin: 5 }, rules: [], webhook: { enabled: false, ids: [] } },
-    remind: {}, claims: {}, limits: { dmPerDay: 0 }, alerts: { target: "" }, queue: [],
+    remind: {}, claims: {}, ownership: defaultOwnership(), lifecycle: defaultLifecycle(), privacy: { retentionDays: 0 }, limits: { dmPerDay: 0 }, alerts: { target: "" }, queue: [],
 })
 
 /* ---------- time ---------- */
@@ -119,6 +124,9 @@ const age = (min: number) => (min >= 1440 ? `${Math.round(min / 144) / 10} days`
 /* ---------- settings validation ---------- */
 const bool = z.boolean(), int = (lo: number, hi: number) => z.number().int().min(lo).max(hi)
 const evRule = z.object({ id: z.string().min(1).max(40), name: z.string().max(80), enabled: bool, kinds: z.array(z.enum(EVENT_KINDS)).max(EVENT_KINDS.length), channel: z.string().min(1).max(40), channelName: z.string().max(80), mentionOwner: bool, dmOwner: bool, thread: bool, scope: z.enum(["ours", "all"]).optional() }).strict()
+const cond = z.object({ field: z.string().min(1).max(40), op: z.enum(["is", "not", "in", "contains"]), value: z.union([z.string().max(100), z.array(z.string().max(100)).max(20)]) }).strict()
+const assign = z.discriminatedUnion("kind", [z.object({ kind: z.literal("user"), userId: int(1, 1e12) }).strict(), z.object({ kind: z.literal("round-robin"), pool: z.array(int(1, 1e12)).min(1).max(50) }).strict(), z.object({ kind: z.literal("least-loaded"), pool: z.array(int(1, 1e12)).min(1).max(50) }).strict()])
+const ownRule = z.object({ id: z.string().min(1).max(40), name: z.string().max(80), enabled: bool, when: z.object({ tracks: z.array(z.string().max(40)).max(10).optional(), verified: bool.optional(), answers: z.array(cond).max(10).optional() }).strict(), assign }).strict()
 export const settingsSchema = z.object({
     reminders: z.object({
         enabled: bool, businessOnly: bool, snoozeMin: int(5, 10_080), tickMin: int(1, 60),
@@ -130,6 +138,9 @@ export const settingsSchema = z.object({
     limits: z.object({ dmPerDay: int(0, 50) }).partial().strict(),
     alerts: z.object({ target: z.string().max(100) }).partial().strict(),
     events: z.object({ poll: z.object({ enabled: bool, intervalMin: int(1, 1440) }).partial().strict(), rules: z.array(evRule).max(20) }).partial().strict(),
+    ownership: z.object({ rules: z.array(ownRule).max(30), fallback: z.enum(["default", "round-robin", "least-loaded"]), pool: z.array(int(1, 1e12)).max(50), away: z.array(int(1, 1e12)).max(50) }).partial().strict(),
+    lifecycle: z.object({ confirmation: z.object({ enabled: bool, text: z.string().min(1).max(320) }).partial().strict(), invite: z.object({ text: z.string().min(1).max(320), link: z.string().max(300).refine((u) => !u || /^https:\/\//.test(u), "link must start with https://") }).partial().strict(), noResponseDays: int(0, 365) }).partial().strict(),
+    privacy: z.object({ retentionDays: int(0, 3650) }).partial().strict(),
 }).partial().strict()
 
 export class Automation {
@@ -256,8 +267,8 @@ export class Automation {
     isClaimed(leadId: string, lead?: { owner_id?: number | null; is_archived?: boolean }) {
         if (this.a.claims[leadId]) return "claimed"
         if (lead?.is_archived) return "archived"
-        const def = this.defaultOwner().id
-        if (lead && lead.owner_id != null && lead.owner_id !== def) return "claimed"
+        const base = this.t.ownership.baseline(leadId)   // who the rules assigned at creation (else the default owner)
+        if (lead && lead.owner_id != null && lead.owner_id !== base) return "claimed"
         return undefined
     }
     stopReminders(leadId: string, why: string) { const s = (this.a.remind[leadId] ??= { sent: [] }); s.stopped = why; this.t.save() }
@@ -322,8 +333,8 @@ export class Automation {
             if (this.a.lastDigestDay === l.date) return { blocks: [], text: "", skipped: "already sent today" }
         }
         if (!this.t.pd) throw new Error("Connect Pipedrive first.")
-        const { rows } = await listRequests(this.t.pd, this.t.s.mapping, {}); const def = this.defaultOwner().id
-        const open = rows.filter((r) => !r.archived), unclaimed = open.filter((r) => !this.a.claims[r.id] && (r.ownerId == null || r.ownerId === def)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        const { rows } = await listRequests(this.t.pd, this.t.s.mapping, {})
+        const open = rows.filter((r) => !r.archived), unclaimed = open.filter((r) => !this.a.claims[r.id] && (r.ownerId == null || r.ownerId === this.t.ownership.baseline(r.id))).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         const byTrack = (xs: RequestRow[]) => `${xs.filter((r) => r.track === "invite").length} invite · ${xs.filter((r) => r.track === "senior-living").length} Senior Living`
         const line = (r: RequestRow) => `• ${r.url ? `<${r.url}|${esc(r.title)}>` : esc(r.title)} · ${age(Math.max(1, Math.round((now - Date.parse(r.createdAt.includes("T") ? r.createdAt : r.createdAt.replace(" ", "T") + "Z")) / 60_000)))} old`
         const blocks: unknown[] = [{ type: "header", text: { type: "plain_text", text: "Leads digest" } }, { type: "section", fields: [{ type: "mrkdwn", text: `*Open*\n${open.length} (${byTrack(open)})` }, { type: "mrkdwn", text: `*Unclaimed*\n${unclaimed.length} (${byTrack(unclaimed)})` }] }]
@@ -471,6 +482,9 @@ export class Automation {
         if (b.digest) a.digest = { ...a.digest, ...b.digest }
         if (b.limits) a.limits = { ...a.limits, ...b.limits }
         if (b.alerts) a.alerts = { ...a.alerts, ...b.alerts }
+        if (b.lifecycle) a.lifecycle = { ...a.lifecycle, ...b.lifecycle, confirmation: { ...a.lifecycle.confirmation, ...b.lifecycle.confirmation }, invite: { ...a.lifecycle.invite, ...b.lifecycle.invite } }
+        if (b.privacy) a.privacy = { ...a.privacy, ...b.privacy }
+        if (b.ownership) a.ownership = { ...a.ownership, ...b.ownership, rules: (b.ownership.rules as OwnRule[] | undefined) ?? a.ownership.rules }
         if (b.events) { if (b.events.poll) a.events.poll = { ...a.events.poll, ...b.events.poll }; if (b.events.rules) a.events.rules = b.events.rules as PdEventRule[] }
         this.t.save(); return a
     }
@@ -493,8 +507,8 @@ export class Automation {
             const q = route.quiet && inQuiet(this.now(), this.a.reminders.hours.tz, route.quiet)
             rules.push({ id: rule.id, name: rule.name, wouldPost: why.length === 0, reasons: why, channel: route.channel, ping: route.mentionText, dm: route.dm ? { to: this.nameOf(route.dm), held: !!q, capped: this.overCap(route.dm) } : null, notes: route.notes, repeat: rule.repeat ?? "thread" })
         }
-        const r = this.a.reminders
-        return { lead: { id: data.leadId, title: data.title, owner: data.ownerName, ownerId: data.ownerId }, rules, reminders: { enabled: r.enabled, steps: r.steps.map((st) => ({ afterMin: st.afterMin, action: st.action, dueAt: new Date(dueAt(createdMs, st.afterMin, r.hours, r.businessOnly)).toISOString() })) } }
+        const r = this.a.reminders, ownership = await this.t.ownership.explain({ track: data.track, verified: data.verified, answers: data.answers })
+        return { lead: { id: data.leadId, title: data.title, owner: data.ownerName, ownerId: data.ownerId }, rules, ownership: { ownerId: ownership.ownerId, owner: ownership.ownerId != null ? this.t.users.find((u) => u.id === ownership.ownerId)?.name : undefined, steps: ownership.steps },  reminders: { enabled: r.enabled, steps: r.steps.map((st) => ({ afterMin: st.afterMin, action: st.action, dueAt: new Date(dueAt(createdMs, st.afterMin, r.hours, r.businessOnly)).toISOString() })) } }
     }
 
     /* ----- readiness ----- */
@@ -557,6 +571,7 @@ export class Automation {
         const live = new Set(this.t.s.deliveries.map((d) => d.leadId).filter(Boolean) as string[])
         for (const k of Object.keys(this.a.remind)) if (!live.has(k)) delete this.a.remind[k]
         for (const k of Object.keys(this.a.claims)) if (!live.has(k)) delete this.a.claims[k]
+        this.t.ownership.prune(live)
         for (const [k, m] of this.recent) { for (const [f, e] of m) if (e.until < this.now()) m.delete(f); if (!m.size) this.recent.delete(k) }
     }
     private timer?: ReturnType<typeof setInterval>

@@ -13,6 +13,8 @@ import { metrics } from "./metrics.ts"
 
 import type { Tower } from "./tower/service.ts"
 import { towerRoutes } from "./tower/routes.ts"
+import type { Captcha } from "./captcha.ts"
+import { verifyTwilioSignature } from "./messenger.ts"
 import { Auth, AuthError, isRole, redactDeep } from "./auth.ts"
 import { getCookie, setCookie, deleteCookie } from "hono/cookie"
 import { pipedriveAuthUrl, pipedriveExchange, signState, slackExchange, slackInstallUrl, verifySlackSignature, verifyState, type AppCreds } from "./oauth.ts"
@@ -39,13 +41,17 @@ export type Deps = {
     /** OAuth apps for one-click install: Slack (bot token) and Pipedrive (bearer + refresh). */
     oauth?: { slack?: AppCreds; pipedrive?: AppCreds }
     fetchImpl?: typeof fetch
+    /** Bot check for the public form endpoints (Turnstile); absent = off. */
+    captcha?: Captcha
+    /** Twilio auth token, used only to verify delivery-receipt signatures */
+    messagingAuthToken?: string
 }
 
 const HOUR = 3_600_000
 const TOKEN_TTL = 30 * 60_000
 
 const phoneSchema = z.string().refine(isAllowedPhone, "invalid_phone")
-const sendCodeBody = z.object({ phone: phoneSchema })
+const sendCodeBody = z.object({ phone: phoneSchema, captchaToken: z.string().max(2048).optional() })
 const verifyBody = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/) })
 const submitBody = z.object({
     phone: phoneSchema,
@@ -59,6 +65,7 @@ const leadBody = z.object({
     answers: z.record(z.string(), z.unknown()),
     meta: submitBody.shape.meta,
     website: z.string().optional(), // honeypot
+    captchaToken: z.string().max(2048).optional(),
 })
 const extraBody = z.object({ phone: phoneSchema, token: z.string(), name: z.string().trim().max(120).optional(), email: z.string().trim().max(200).optional() })
 
@@ -90,12 +97,13 @@ export function createApp(d: Deps) {
     })
 
     // What is live vs faked, so the page can say so (and show the test code in fake mode).
-    app.get("/api/config", (c) => c.json({ modes: d.modes, testCode: d.modes.sms === "fake" ? FAKE_CODE : undefined, devRoutes: d.devRoutes }))
+    app.get("/api/config", (c) => c.json({ modes: d.modes, testCode: d.modes.sms === "fake" ? FAKE_CODE : undefined, devRoutes: d.devRoutes, captcha: d.captcha ? { provider: d.captcha.provider, siteKey: d.captcha.siteKey } : undefined }))
 
     app.post("/api/send-code", async (c) => {
         const body = sendCodeBody.safeParse(await c.req.json().catch(() => null))
         if (!body.success) return fail(c, 400, "invalid_phone")
         if (!limiter.hit("send:" + body.data.phone, 5, HOUR) || !limiter.hit("send-ip:" + ip(c), 30, HOUR)) return fail(c, 429, "rate_limited")
+        if (d.captcha && !(await d.captcha.verify(body.data.captchaToken, ip(c)))) return fail(c, 400, "captcha_failed")
         try { await d.sms.start(body.data.phone) } catch (e) { log("sms.start failed", e); return fail(c, 502, "sms_unavailable") }
         return c.json({ ok: true })
     })
@@ -136,14 +144,16 @@ export function createApp(d: Deps) {
             ? { ...existing, answers: base.answers, source, updatedAt: ts, errors: [], ...(base.phone ? { phone: base.phone } : {}) }
             : { id: crypto.randomUUID(), key: base.key, phone: base.phone, verified: base.verified, createdAt: ts, updatedAt: ts, source, answers: base.answers }
         await d.store.put(r)
-        if (d.runtime) return { r: await d.runtime.syncNow(r, existing ? "updated" : "new", "answers resubmitted"), duplicate: !!existing }
+        const status = d.tower?.lifecycle.ensure(r).token
+        if (d.runtime) { const out = await d.runtime.syncNow(r, existing ? "updated" : "new", "answers resubmitted"); if (!existing) await d.tower?.lifecycle.confirm(out).catch((e) => log("confirmation text failed", e)); return { r: out, duplicate: !!existing, status } }
         try {
             if (existing?.crm) await d.crm.updateLead(existing.crm, r)
             else { r.crm = await d.crm.createLead(r); await d.store.put(r) }
         } catch (e) { log("crm failed", e); (r.errors ??= []).push("crm") }
         try { await notify(r, existing ? "updated" : "new", "answers resubmitted") } catch (e) { log("notify failed", e); (r.errors ??= []).push("notify") }
         if (r.errors?.length) await d.store.put(r)
-        return { r, duplicate: !!existing }
+        if (!existing) await d.tower?.lifecycle.confirm(r).catch((e) => log("confirmation text failed", e))
+        return { r, duplicate: !!existing, status }
     }
 
     app.post("/api/submit", async (c) => {
@@ -156,8 +166,8 @@ export function createApp(d: Deps) {
         if (!set || set.verifyPhone === false) return fail(c, 400, "unknown_question_set")
         const v = validateAnswers(set, body.data.answers)
         if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
-        const { r, duplicate } = await persist({ key: phone, phone, verified: true, questionSet, answers: v.answers, meta })
-        return c.json({ ok: true, id: r.id, duplicate })
+        const { r, duplicate, status } = await persist({ key: phone, phone, verified: true, questionSet, answers: v.answers, meta })
+        return c.json({ ok: true, id: r.id, duplicate, status })
     })
 
     // Senior Living intake: no phone verification (phone is optional there), so it is keyed by email and guarded
@@ -167,14 +177,16 @@ export function createApp(d: Deps) {
         if (!body.success) return fail(c, 400, "invalid_request")
         if (!limiter.hit("lead-ip:" + ip(c), 10, HOUR)) return fail(c, 429, "rate_limited")
         if (body.data.website) return c.json({ ok: true, id: "ignored", duplicate: false }) // honeypot tripped: pretend success
+        if (d.captcha && !(await d.captcha.verify(body.data.captchaToken, ip(c)))) return fail(c, 400, "captcha_failed")
         const set = getQuestionSet(body.data.questionSet)
         if (!set || set.verifyPhone !== false) return fail(c, 400, "unknown_question_set")
         const v = validateAnswers(set, body.data.answers)
         if (!v.ok) return fail(c, 422, "invalid_answers", { fields: v.errors })
         const email = String(v.answers.email ?? "").toLowerCase()
+        if (!limiter.hit("lead-email:" + email, 3, HOUR)) return fail(c, 429, "rate_limited")   // one person re-submitting in a loop
         const phone = typeof v.answers.phone === "string" && v.answers.phone ? v.answers.phone : undefined
-        const { r, duplicate } = await persist({ key: "email:" + email, phone, verified: false, questionSet: set.id, answers: v.answers, meta: body.data.meta })
-        return c.json({ ok: true, id: r.id, duplicate })
+        const { r, duplicate, status } = await persist({ key: "email:" + email, phone, verified: false, questionSet: set.id, answers: v.answers, meta: body.data.meta })
+        return c.json({ ok: true, id: r.id, duplicate, status })
     })
 
     // Optional name + work email from the thank-you screen (used when the form didn't already ask).
@@ -207,12 +219,12 @@ export function createApp(d: Deps) {
             try { const { url, state } = auth.loginUrl(); setCookie(c, "oauth_state", state, { ...auth.cookieOpts(), maxAge: 600 }); return c.redirect(url) } catch (e) { return c.json({ error: (e as Error).message }, (e as AuthError).status === 503 ? 503 : 400) }
         })
         app.get("/api/auth/callback", async (c) => {
-            if (c.req.query("error")) return c.redirect("/tower?login_error=" + encodeURIComponent(c.req.query("error")!))
+            if (c.req.query("error")) return c.redirect("/?view=tower&login_error=" + encodeURIComponent(c.req.query("error")!))
             try {
                 const r = await auth.finishLogin(c.req.query("code") ?? "", c.req.query("state") ?? "", getCookie(c, "oauth_state"))
                 deleteCookie(c, "oauth_state", { path: "/" }); setCookie(c, "sid", r.session.sid, { ...auth.cookieOpts(), maxAge: Math.floor((r.session.expires - now()) / 1000) })
-                return c.redirect("/tower")
-            } catch (e) { return c.redirect("/tower?login_error=" + encodeURIComponent((e as Error).message)) }
+                return c.redirect("/?view=tower")
+            } catch (e) { return c.redirect("/?view=tower&login_error=" + encodeURIComponent((e as Error).message)) }
         })
         app.post("/api/auth/logout", (c) => { const sid = getCookie(c, "sid"); if (sid) auth.destroySession(sid); deleteCookie(c, "sid", { path: "/" }); return c.json({ ok: true }) })
         app.use("/api/tower/*", auth.guard("/api/tower"))
@@ -233,8 +245,8 @@ export function createApp(d: Deps) {
         app.get("/api/tower/slack/oauth/start", oauthStart("slack"))
         app.get("/api/tower/pipedrive/oauth/start", oauthStart("pipedrive"))
         const oauthCallback = (kind: "slack" | "pipedrive") => async (c: Context) => {
-            const back = (q: string) => c.redirect(`/tower?tab=${kind === "slack" ? "slack" : "setup"}&${q}`), p = auth.principal(c)
-            if (!p) return c.redirect("/tower?login_error=" + encodeURIComponent("Sign in first, then connect again"))
+            const back = (q: string) => c.redirect(`/?view=tower&tab=${kind === "slack" ? "slack" : "setup"}&${q}`), p = auth.principal(c)
+            if (!p) return c.redirect("/?view=tower&login_error=" + encodeURIComponent("Sign in first, then connect again"))
             if (p.user.role !== "admin") return back("oauth_error=" + encodeURIComponent("Only admins can connect integrations"))
             if (c.req.query("error")) return back("oauth_error=" + encodeURIComponent(c.req.query("error")!))
             if (!verifyState(d.secret, c.req.query("state"), kind, p.user.id, now())) return back("oauth_error=" + encodeURIComponent("Connection state expired or did not match; start again"))
@@ -263,6 +275,19 @@ export function createApp(d: Deps) {
         const work = d.tower!.interactive(payload).catch((e) => logger.error("interactivity failed", e))
         await Promise.race([work, new Promise((r) => setTimeout(r, 2500))])
         return c.body(null, 200)
+    })
+
+    // Requester-facing status page: unguessable token, plain-language state only (no personal data), rate-limited per IP.
+    if (d.tower) app.get("/api/status/:token", (c) => {
+        if (!limiter.hit("status-ip:" + ip(c), 120, HOUR)) return fail(c, 429, "rate_limited")
+        const s = d.tower!.lifecycle.publicStatus(c.req.param("token")); return s ? c.json(s) : fail(c, 404, "not_found")
+    })
+    // Twilio delivery receipts: form-encoded, signed with X-Twilio-Signature over the exact public URL we gave as StatusCallback.
+    if (d.tower) app.post("/api/messaging/twilio/status", async (c) => {
+        const params = Object.fromEntries(new URLSearchParams(await c.req.text())), base = d.tower!.publicUrl?.replace(/\/$/, "")
+        if (!base || !verifyTwilioSignature(d.messagingAuthToken, base + "/api/messaging/twilio/status", params, c.req.header("x-twilio-signature"))) return c.json({ error: "bad signature" }, 403)
+        if (params.MessageSid && params.MessageStatus) d.tower!.lifecycle.receipt(params.MessageSid, params.MessageStatus, params.ErrorCode)
+        return c.body(null, 204)
     })
 
     if (d.tower) app.route("/api/tower", towerRoutes(d.tower, { loopbackOnly: !auth?.enabled }))

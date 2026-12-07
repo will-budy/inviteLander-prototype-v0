@@ -33,7 +33,7 @@ export const POLICY: Rule[] = [
     ["GET", /^\/(slack\/channels|pipedrive\/log)$/, "agent"],
     ["GET", /^\/(state|requests|slack\/config|slack\/deliveries|slack\/demo-feed|automation|automation\/dry-run|automation\/readiness|automation\/people|automation\/digest\/preview|health|validation\/(state|catalog|capabilities|compare|current|runs\/[^/]+))$/, "viewer"],
     // working the queue
-    ["POST", /^\/(requests\/action|slack\/resend|slack\/deliveries\/retry|slack\/simulate-click|health\/ack|jobs\/retry)$/, "agent"],
+    ["POST", /^\/(requests\/action|slack\/resend|slack\/deliveries\/retry|slack\/simulate-click|health\/ack|jobs\/retry|lifecycle\/transition|lifecycle\/send-invite)$/, "agent"],
 ]
 export function minRole(method: string, path: string): Role {
     const m = method === "HEAD" ? "GET" : method
@@ -48,13 +48,15 @@ export const PUBLIC_ROUTES: [method: string, path: RegExp][] = [
     ["GET", /^\/api\/(slack|pipedrive)\/oauth\/callback$/], ["GET", /^\/api\/status\/[^/]+$/], ["POST", /^\/api\/analytics$/],
 ]
 
+const PII_KEY = /^(email|phone|workemail|query|q)$/i
+const piiTag = (v: string) => "pii:" + createHash("sha256").update(v.trim().toLowerCase()).digest("hex").slice(0, 10)   // lets an admin correlate entries without keeping the address or number
 const SECRET_KEY = /(token|secret|password|authorization|cookie|api.?key|signing)/i
 const SECRET_VAL = /\b(xox[a-z]-|xapp-)[A-Za-z0-9-]+/g
 export const redactDeep = (v: unknown, depth = 0): unknown => {
     if (v == null || depth > 6) return v
     if (typeof v === "string") return v.replace(SECRET_VAL, "[redacted]")
     if (Array.isArray(v)) return v.map((x) => redactDeep(x, depth + 1))
-    if (typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, SECRET_KEY.test(k) ? "[redacted]" : redactDeep(x, depth + 1)]))
+    if (typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, SECRET_KEY.test(k) ? "[redacted]" : PII_KEY.test(k) && typeof x === "string" ? piiTag(x) : redactDeep(x, depth + 1)]))
     return v
 }
 

@@ -12,6 +12,8 @@ import { Runtime } from "./worker.ts"
 import { Health } from "./health.ts"
 import { logger } from "./log.ts"
 import { authFromEnv } from "./auth.ts"
+import { captchaFromEnv } from "./captcha.ts"
+import { fakeMessenger, twilioMessenger, type Messenger } from "./messenger.ts"
 
 type Env = Record<string, string | undefined>
 
@@ -58,7 +60,12 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     const queue = new JobQueue(db)
     const pdApp = env.PIPEDRIVE_CLIENT_ID && env.PIPEDRIVE_CLIENT_SECRET && env.PIPEDRIVE_REDIRECT_URI ? { clientId: env.PIPEDRIVE_CLIENT_ID, clientSecret: env.PIPEDRIVE_CLIENT_SECRET, redirectUri: env.PIPEDRIVE_REDIRECT_URI } : undefined
     const slackApp = env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET && env.SLACK_INSTALL_REDIRECT_URI ? { clientId: env.SLACK_CLIENT_ID, clientSecret: env.SLACK_CLIENT_SECRET, redirectUri: env.SLACK_INSTALL_REDIRECT_URI } : undefined
-    const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env), pdApp, slackSigningSecret: env.SLACK_SIGNING_SECRET }) : undefined
+    // Outbound texts (invite sent / request received). off by default in production; fake in development so the flow is visible.
+    const mp = env.MESSENGER ?? (production ? "off" : "fake"); let messenger: Messenger | undefined
+    if (mp === "twilio") { need(env, "Twilio messaging", ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "PUBLIC_URL"]); messenger = twilioMessenger({ accountSid: env.TWILIO_ACCOUNT_SID!, authToken: env.TWILIO_AUTH_TOKEN!, from: env.TWILIO_FROM, messagingServiceSid: env.TWILIO_MESSAGING_SERVICE_SID }) }
+    else if (mp === "fake") { if (production) throw new Error("MESSENGER=fake is not allowed in production"); messenger = fakeMessenger() }
+    else if (mp !== "off") throw new Error(`MESSENGER must be off, fake or twilio, got "${mp}"`)
+    const tower = towerOn ? new Tower({ store, db, queue, legacyFile: env.TOWER_FILE ?? ".data/tower.json", key: loadKey(env), pdApp, slackSigningSecret: env.SLACK_SIGNING_SECRET, messenger, publicUrl: env.PUBLIC_URL }) : undefined
     const auth = tower ? authFromEnv(env, db, () => tower.configSnapshot()) : undefined
     if (tower) crmImpl = tower.dynamicCrm(crmImpl)
     const runtime = new Runtime({ db, store, crm: crmImpl, notifier, tower, log: (m, e) => logger.error(m, e) })
@@ -71,7 +78,7 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
         port: Number(env.PORT ?? 8873),
         deps: {
             sms: smsImpl, crm: crmImpl, notifier, tower,
-            store, runtime, auth, oauth: { slack: slackApp, pipedrive: pdApp },
+            store, runtime, auth, captcha: captchaFromEnv(env), messagingAuthToken: env.TWILIO_AUTH_TOKEN, oauth: { slack: slackApp, pipedrive: pdApp },
             secret,
             allowedOrigins: (env.ALLOWED_ORIGINS ?? "http://localhost:5273").split(",").map((s) => s.trim()).filter(Boolean),
             modes: { sms: sms === "fake" ? "fake" : "live", crm: crm === "fake" ? "fake" : "live", notify: notify === "fake" ? "fake" : "live" },

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { FREE_MAIL, EMAIL, getQuestionSet, type Answers } from "../../shared/forms.ts"
 import { copy } from "../content.ts"
 import { api, ApiError, type ServerConfig } from "../lib/api.ts"
@@ -6,6 +6,7 @@ import type { FormSettings } from "../lib/settings.ts"
 import { FormStyle } from "./fields.tsx"
 import { Questions } from "./Questions.tsx"
 import { CodeStep, PhoneStep } from "./Verify.tsx"
+import { mountCaptcha } from "../lib/captcha.ts"
 
 type Phase = "phone" | "code" | "questions" | "done"
 
@@ -23,13 +24,16 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
     const [error, setError] = useState("")
     const [serverErrors, setServerErrors] = useState<Record<string, string>>()
     const [honeypot, setHoneypot] = useState("") // bots fill this; people never see it
+    const [statusToken, setStatusToken] = useState("")
+    const captchaEl = useRef<HTMLDivElement>(null)
+    useEffect(() => { if (config?.captcha) mountCaptcha(captchaEl.current ?? document.createElement("div"), config.captcha) }, [config?.captcha?.provider])
 
     async function submit(tok: string, ans: Answers) {
         setBusy(true); setError(""); setServerErrors(undefined)
         const meta = { layout: settings.layout, choiceStyle: settings.choiceStyle, verify: settings.verify }
         try {
-            if (needsVerify) await api("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta })
-            else await api("/lead", { questionSet: set.id, answers: ans, meta, website: honeypot })
+            const res = needsVerify ? await api<{ status?: string }>("/submit", { phone, token: tok, questionSet: set.id, answers: ans, meta }) : await api<{ status?: string }>("/lead", { questionSet: set.id, answers: ans, meta, website: honeypot })
+            setStatusToken(res.status ?? "")
             setPhase("done")
         } catch (x) {
             if (x instanceof ApiError && x.status === 422) { setServerErrors(x.fields); setPhase("questions") }
@@ -54,6 +58,7 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
         <FormStyle.Provider value={{ marks: !!set.requiredMarks }}>
         <div className="flow" data-phase={phase}>
             {error && <p className="flow-err" role="alert">{error}</p>}
+            {config?.captcha?.provider === "turnstile" && phase !== "done" && <div ref={captchaEl} className="captcha" />}
             {phase === "phone" && <PhoneStep autoFocus={settings.verify === "first"} onSent={(p) => { setPhone(p); setError(""); setPhase("code") }} />}
             {phase === "code" && <CodeStep phone={phone} testCode={config?.testCode} onVerified={verified} onBack={() => setPhase("phone")} />}
             {phase === "questions" && (
@@ -63,13 +68,13 @@ export function LanderForm({ settings, config }: { settings: FormSettings; confi
             {!needsVerify && phase === "questions" && (
                 <input className="hp" name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
             )}
-            {phase === "done" && <Done phone={phone} token={token} senior={set.track === "senior-living"} askContact={needsVerify && !set.fields.some((f) => f.id === "fullName" || f.id === "workEmail")} />}
+            {phase === "done" && <Done phone={phone} token={token} statusToken={statusToken} senior={set.track === "senior-living"} askContact={needsVerify && !set.fields.some((f) => f.id === "fullName" || f.id === "workEmail")} />}
         </div>
         </FormStyle.Provider>
     )
 }
 
-function Done({ phone, token, askContact, senior }: { phone: string; token: string; askContact: boolean; senior: boolean }) {
+function Done({ phone, token, askContact, senior, statusToken }: { phone: string; token: string; askContact: boolean; senior: boolean; statusToken: string }) {
     const [name, setName] = useState("")
     const [email, setEmail] = useState("")
     const [err, setErr] = useState("")
@@ -90,6 +95,7 @@ function Done({ phone, token, askContact, senior }: { phone: string; token: stri
             <div className="mark">Received</div>
             <p className="thanks">{senior ? copy.senior.thanks : copy.thanks}</p>
             <p className="sub">{senior ? copy.senior.thanksSub : copy.thanksSub}</p>
+            {statusToken && <p className="hint"><a href={`/status/${statusToken}`}>Track your request</a> — bookmark this link to see where it stands.</p>}
             {askContact && state !== "saved" && (
                 <form className="qs" noValidate onSubmit={save}>
                     <p className="q-help">Optional — add your name and work email so we know who to look for.</p>

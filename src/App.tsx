@@ -6,8 +6,15 @@ import { DevConsole } from "./components/DevConsole.tsx"
 import { LanderForm } from "./components/LanderForm.tsx"
 import { Switcher } from "./components/Switcher.tsx"
 import { Tower } from "./tower/Tower.tsx"
+import { StatusPage } from "./components/StatusPage.tsx"
 
 export function App() {
+    const statusMatch = /^\/status\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname)
+    if (statusMatch) return <><header className="nav"><a className="brand" href="/"><img src="/logo.png" alt="" width="36" height="36" /><span>Budy<b>II</b></span></a></header><StatusPage token={statusMatch[1]!} /></>
+    return <Lander />
+}
+
+function Lander() {
     const [settings, setSettings] = useState<Settings>(() => readSettings())
     const [run, setRun] = useState(0) // bump to restart the form
     const [config, setConfig] = useState<ServerConfig | null>(null)

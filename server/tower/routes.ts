@@ -4,6 +4,7 @@ import { Hono, type Context } from "hono"
 import { ACTIONS, fieldSpecs, type ActionKey } from "./pipedrive.ts"
 import type { Tower } from "./service.ts"
 import { buildMessage, sampleData } from "./messages.ts"
+import { isState } from "./lifecycle.ts"
 import { ValidationService } from "../validation/service.ts"
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
@@ -22,6 +23,7 @@ export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
             return c.json({ error: msg, status }, status === 401 ? 401 : 400)
         }
     }
+    const who = (c: Context) => (c.get("principal" as never) as { email?: string } | undefined)?.email ?? "local"
     const body = async (c: Context) => (await c.req.json().catch(() => ({}))) as Record<string, any>
 
     app.get("/state", (c) => c.json(t.view()))
@@ -36,7 +38,7 @@ export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
         if (!ACTIONS.some((a) => a.key === b.key)) return c.json({ error: "unknown action" }, 400)
         const ids: string[] = Array.isArray(b.ids) ? b.ids.filter((x: unknown) => typeof x === "string") : []
         if (!ids.length || ids.length > 100) return c.json({ error: "choose 1-100 leads" }, 400)
-        return c.json({ results: await t.act(b.key as ActionKey, ids, { ownerId: b.ownerId, labelIds: b.labelIds, text: b.text, reason: b.reason }), meter: t.pd?.meter })
+        return c.json({ results: await t.act(b.key as ActionKey, ids, { ownerId: b.ownerId, labelIds: b.labelIds, text: b.text, reason: b.reason }, who(c)), meter: t.pd?.meter })
     }))
 
     app.post("/slack/connect", guard(async (c) => c.json(await t.connectSlack(await body(c)))))
@@ -60,8 +62,14 @@ export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
 
     /* ---------- Slack automation: routing, repeats, reminders, digest, Pipedrive events ---------- */
     const A = t.automation
-    app.get("/automation", guard(async (c) => c.json({ auto: { ...t.s.auto, poll: undefined, queue: t.s.auto!.queue.length, remind: undefined, claims: undefined, people: undefined }, tracked: A.tracked(), events: A.eventLog, defaultOwner: A.defaultOwner(), rules: t.s.rules, escalation: t.slack ? await A.resolveTarget(t.s.auto!.reminders.escalation.target) : undefined })))
+    app.get("/automation", guard(async (c) => c.json({ auto: { ...t.s.auto, poll: undefined, queue: t.s.auto!.queue.length, remind: undefined, claims: undefined, people: undefined, ownership: { ...t.s.auto!.ownership, assigned: undefined, last: undefined } }, tracked: A.tracked(), events: A.eventLog, defaultOwner: A.defaultOwner(), rules: t.s.rules, escalation: t.slack ? await A.resolveTarget(t.s.auto!.reminders.escalation.target) : undefined })))
     app.post("/automation/settings", guard(async (c) => c.json({ auto: A.applySettings(await body(c)) })))
+    app.post("/automation/ownership/test", guard(async (c) => { // explain who a hypothetical new lead would go to; changes nothing
+        const b = await body(c), answers: Record<string, unknown> = {}
+        for (const [k, v] of Object.entries((b.answers ?? {}) as Record<string, unknown>)) answers[k] = [v]
+        const p = await t.ownership.explain({ track: b.track === "senior-living" ? "senior-living" : "invite", verified: b.verified !== false, answers })
+        return c.json({ ownerId: p.ownerId, owner: p.ownerId != null ? t.users.find((u) => u.id === p.ownerId)?.name : undefined, steps: p.steps })
+    }))
     app.get("/automation/dry-run", guard(async (c) => c.json(await A.dryRun(c.req.query("lead") || undefined))))
     app.get("/automation/readiness", guard(async (c) => c.json({ items: await A.readiness() })))
     app.post("/automation/webhook/check", guard(async (c) => c.json(await A.webhookCheck(String((await body(c)).url ?? "")))))
@@ -85,6 +93,16 @@ export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
     app.post("/health/ack", guard(async (c) => { t.health?.ack(Number((await body(c)).id)); return c.json({ ok: true }) }))
     app.post("/jobs/retry", guard(async (c) => { t.queue.requeue(Number((await body(c)).id)); await t.runtime?.worker.runOnce(); return c.json({ ok: true }) }))
     app.post("/jobs/discard", guard(async (c) => { t.queue.discard(Number((await body(c)).id)); return c.json({ ok: true }) }))
+
+    /* ---------- lifecycle, privacy ---------- */
+    app.post("/lifecycle/transition", guard(async (c) => { const b = await body(c); if (!isState(b.state)) return c.json({ error: "unknown state" }, 400); return c.json({ lifecycle: t.lifecycle.transition(String(b.leadId), b.state, { actor: who(c), note: typeof b.note === "string" ? b.note.slice(0, 300) : undefined }) }) }))
+    app.post("/lifecycle/send-invite", guard(async (c) => { const b = await body(c); const m = await t.lifecycle.sendInvite(String(b.leadId), { actor: who(c), text: typeof b.text === "string" ? b.text : undefined }); return c.json({ message: { id: m.id, status: m.status, to: m.to_addr.replace(/\d(?=\d{2})/g, "•"), error: (m as { error?: string }).error } }) }))
+    app.post("/privacy/erase", guard(async (c) => {
+        const b = await body(c), q = { email: typeof b.email === "string" ? b.email : undefined, phone: typeof b.phone === "string" ? b.phone : undefined }
+        if (b.dryRun === false && b.confirm !== "ERASE") return c.json({ error: 'To erase for real, send confirm: "ERASE". Run a dry run first to see what goes.' }, 400)
+        return c.json(await t.privacy.erase(q, { dryRun: b.dryRun !== false, actor: who(c) }))
+    }))
+    app.post("/privacy/purge", guard(async (c) => { const b = await body(c), days = Number(b.days ?? t.s.auto?.privacy.retentionDays); if (!Number.isFinite(days) || days < 1) return c.json({ error: "days (>= 1) required, or set a retention period first" }, 400); if (b.dryRun === false && b.confirm !== "PURGE") return c.json({ error: 'confirm: "PURGE" required' }, 400); return c.json(await t.privacy.purge(days, { dryRun: b.dryRun !== false })) }))
 
     /* ---------- validation testing suite ---------- */
     const v = new ValidationService(t, t.stateFile ? t.stateFile.replace(/tower\.json$/, "validation-runs.json") : undefined)

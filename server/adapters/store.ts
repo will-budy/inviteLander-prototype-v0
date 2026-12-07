@@ -7,6 +7,7 @@ export class MemoryStore implements Store {
     async get(key: string) { return this.rows.get(key) }
     async put(r: InviteRequest) { this.rows.set(r.key, structuredClone(r)) }
     async list() { return [...this.rows.values()] }
+    async delete(key: string) { this.rows.delete(key) }
 }
 
 /** Local persistence so requests survive a dev-server restart. Swap for D1/Postgres behind the same interface. */
@@ -28,4 +29,6 @@ export class JsonFileStore extends MemoryStore {
         writeFileSync(tmp, JSON.stringify([...this.rows.values()], null, 2))
         renameSync(tmp, this.file)
     }
+    override async delete(key: string) { await super.delete(key); await this.flush() }
+    private async flush() { mkdirSync(dirname(this.file), { recursive: true }); const tmp = this.file + ".tmp"; writeFileSync(tmp, JSON.stringify([...this.rows.values()], null, 2)); renameSync(tmp, this.file) }
 }

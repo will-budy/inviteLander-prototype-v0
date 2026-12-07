@@ -1,6 +1,6 @@
 import type { Answers } from "../shared/forms.ts"
 
-export type CrmRef = { id: string; url?: string; personId?: string }
+export type CrmRef = { id: string; url?: string; personId?: string; /** Pipedrive user the ownership rules assigned at creation */ ownerId?: number }
 
 export type InviteRequest = {
     id: string
@@ -43,4 +43,6 @@ export interface Store {
     get(key: string): Promise<InviteRequest | undefined>
     put(r: InviteRequest): Promise<void>
     list(): Promise<InviteRequest[]>
+    /** Remove a request (privacy erasure and retention). */
+    delete?(key: string): Promise<void>
 }

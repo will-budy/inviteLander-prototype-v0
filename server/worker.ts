@@ -4,6 +4,7 @@
 import type { Db } from "./db/db.ts"
 import { JobQueue, Leader, PermanentError, RetryableError, Worker, classifyFailure, type Handler } from "./outbox.ts"
 import type { Tower } from "./tower/service.ts"
+import { runAction } from "./tower/pipedrive.ts"
 import type { Crm, InviteRequest, Notifier, Store } from "./types.ts"
 
 export type SyncKind = "new" | "updated"
@@ -43,9 +44,15 @@ export class Runtime implements Syncer {
                 if (!steps.has("notify")) {
                     try { await this.notify(r, p.kind, p.what, job.key); steps.add("notify"); dropErr(r, "notify") } catch (e) { addErr(r, "notify"); failed ??= e }
                 }
+                if (r.crm) tower?.lifecycle.ensure(r)   // attach the Pipedrive lead id to the lifecycle row
                 q.setPayload(job.id, { ...p, steps: [...steps] }); await store.put(r)
                 if (failed) { const c = classifyFailure(failed); throw c.permanent ? new PermanentError(c.label) : new RetryableError(c.label, c.retryAfterMs) }
             },
+            "pd.note": async (p) => {   // mirror a lifecycle change onto the Pipedrive lead
+                if (!tower?.pd) throw new RetryableError("Pipedrive is not connected")
+                try { await runAction(tower.pd, "note", p.leadId, { text: p.text }) } catch (e) { const c = classifyFailure(e); throw c.permanent ? new PermanentError(c.label) : new RetryableError(c.label, c.retryAfterMs) }
+            },
+            "msg.send": async (p) => { await tower!.lifecycle.deliver(p.id) },
             "delivery.retry": async (p) => {
                 const res = await tower!.retryAny(p.id, { inWorker: true }); if (!res || res.status === "sent") return
                 if (res.status === "queued") throw new RetryableError(res.error ?? "retry")
@@ -67,6 +74,7 @@ export class Runtime implements Syncer {
             this.lastTickAt = Date.now()
             await this.worker.runOnce()
             await this.o.tower?.automation.tick()
+            if (this.o.tower) { try { this.o.tower.lifecycle.sweep(); await this.o.tower.privacy.tick() } catch (e) { this.o.log?.("housekeeping failed", e) } }
             await this.o.tower?.health?.tick()
             this.queue.prune()
         } finally { this.ticking = false }
