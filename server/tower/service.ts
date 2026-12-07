@@ -14,6 +14,8 @@ import { SlackClient, SlackError, postWithRecovery, type SlackChannel } from "./
 import { Automation, defaultAuto, defaultRouting, type AutoState, type RepeatPolicy, type Routing } from "./automation.ts"
 import { SocketRunner, type SocketStatus } from "./socket.ts"
 import { CallRecorder } from "../validation/recorder.ts"
+import type { Db } from "../db/db.ts"
+import { open as openSecret, seal } from "../secrets.ts"
 
 export type Rule = { id: string; name: string; enabled: boolean; events: ("new" | "updated")[]; tracks: ("invite" | "senior-living")[]; verifiedOnly: boolean; channel: string; channelName: string; templateId: string; routing?: Routing; repeat?: RepeatPolicy }
 export type Delivery = { id: string; at: string; kind: "message" | "action"; ruleId?: string; ruleName?: string; channel: string; channelName: string; leadId?: string; title: string; status: "sent" | "failed"; error?: string; attempts: number; ts?: string; permalink?: string; templateId?: string; data?: NotifyData
@@ -38,13 +40,47 @@ export class Tower {
     envTag: "sandbox" | "production" = "production"
     socketLog: { at: string; event: string }[] = []
 
-    constructor(private o: { store: Store; file?: string; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
-        if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
+    private dlvJson = new Map<string, string>()
+    /** Set by the poller when its cursor/snapshots changed, so save() does not re-serialize them every time. */
+    pollDirty = false
+    private pendingPoll?: NonNullable<Persisted["auto"]>["poll"]
+    /** `db` = durable SQLite state (preferred). `file` = the older single-JSON-file mode (still used by tests). `legacyFile` is imported into an empty db once. */
+    constructor(private o: { store: Store; file?: string; db?: Db; legacyFile?: string; key?: Buffer; fetchImpl?: typeof fetch; WebSocketImpl?: any } ) {
+        if (o.db) this.loadDb()
+        else if (o.file && existsSync(o.file)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(o.file, "utf8")) } } catch { /* corrupt file: start fresh */ } }
         const d = defaultAuto(), a = this.s.auto ?? d
         this.s.auto = { ...d, ...a, reminders: { ...d.reminders, ...a.reminders }, digest: { ...d.digest, ...a.digest }, events: { ...d.events, ...a.events, poll: { ...d.events.poll, ...a.events?.poll } } }
+        if (this.pendingPoll) this.s.auto = { ...this.s.auto!, poll: this.pendingPoll }
         this.automation = new Automation(this)
     }
+    private loadDb() {
+        const db = this.o.db!, saved = db.kvGet<Partial<Persisted>>("tower.settings")
+        if (saved) this.s = { ...this.s, ...saved }
+        else if (this.o.legacyFile && existsSync(this.o.legacyFile)) { try { this.s = { ...this.s, ...JSON.parse(readFileSync(this.o.legacyFile, "utf8")) } } catch { /* corrupt legacy file */ } }
+        const creds = db.kvGet<string>("tower.creds")
+        if (creds) { try { const c = JSON.parse(this.o.key ? openSecret(creds, this.o.key) : creds) as Pick<Persisted, "pd" | "slack">; this.s.pd = c.pd; this.s.slack = c.slack } catch { /* unreadable creds (wrong key): connect again */ } }
+        const poll = db.kvGet<NonNullable<Persisted["auto"]>["poll"]>("tower.poll"); if (poll) { if (this.s.auto) this.s.auto = { ...this.s.auto, poll }; else this.pendingPoll = poll }
+        this.s.deliveries = db.all<{ json: string }>("SELECT json FROM deliveries ORDER BY seq DESC LIMIT 1000").map((r) => JSON.parse(r.json) as Delivery)
+        for (const d of this.s.deliveries) this.dlvJson.set(d.id, JSON.stringify(d))
+        if (!saved && this.o.legacyFile) queueMicrotask(() => this.save())   // first boot after migration: persist the imported state
+    }
+    private saveDb() {
+        const db = this.o.db!, { pd, slack, deliveries, auto, ...rest } = this.s
+        db.tx(() => {
+            const a = auto ? { ...auto, poll: undefined, events: { ...auto.events, webhook: { ...auto.events.webhook, password: this.s.remember ? auto.events.webhook.password : undefined } } } : undefined
+            db.kvSet("tower.settings", { ...rest, auto: a })
+            if (auto?.poll && this.pollDirty) { db.kvSet("tower.poll", auto.poll); this.pollDirty = false }
+            if (this.s.remember && (pd || slack)) { const j = JSON.stringify({ pd, slack }); db.kvSet("tower.creds", this.o.key ? seal(j, this.o.key) : j) } else db.kvDel("tower.creds")
+            for (const d of deliveries) {
+                const j = JSON.stringify(d); if (this.dlvJson.get(d.id) === j) continue
+                db.run("INSERT INTO deliveries (id, at, lead_id, purpose, status, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, json = excluded.json", d.id, d.at, d.leadId ?? null, d.purpose ?? "channel", d.status, j)
+                this.dlvJson.set(d.id, j)
+            }
+        })
+        if (this.dlvJson.size > 3000) { const live = new Set(deliveries.map((d) => d.id)); for (const k of this.dlvJson.keys()) if (!live.has(k)) this.dlvJson.delete(k) }
+    }
     save() {
+        if (this.o.db) return this.saveDb()
         if (!this.o.file) return
         const { pd, slack, ...rest } = this.s
         let out: Persisted = this.s.remember ? this.s : (rest as Persisted)
@@ -190,7 +226,7 @@ export class Tower {
             d.permalink = await this.slack.permalink(rule.channel, r.ts).then((x) => x.permalink).catch(() => undefined)
         } catch (e) { d.status = "failed"; d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e) }
         if (!prior) this.s.deliveries.unshift(d)
-        this.s.deliveries = this.s.deliveries.slice(0, 300); this.save()
+        this.s.deliveries = this.s.deliveries.slice(0, 1000); this.save()
         return d
     }
     /** Called by the lander's submit path. Evaluates every enabled rule; failures are logged, never thrown. */

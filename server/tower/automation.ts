@@ -179,7 +179,7 @@ export class Automation {
             const r = await postWithRecovery(this.t.slack, o.channel, o.text, o.blocks, undefined, o.thread ? { thread_ts: o.thread } : {})
             d.status = "sent"; d.ts = r.ts; d.channel = r.channel
         } catch (e) { d.status = "failed"; d.error = e instanceof SlackError ? e.code : e instanceof Error ? e.message : String(e) }
-        this.t.s.deliveries.unshift(d); this.t.s.deliveries = this.t.s.deliveries.slice(0, 300); this.t.save()
+        this.t.s.deliveries.unshift(d); this.t.s.deliveries = this.t.s.deliveries.slice(0, 1000); this.t.save()
         return d
     }
     channelMessage(leadId: string | undefined, channel?: string) { return leadId ? this.t.s.deliveries.find((d) => d.leadId === leadId && d.purpose === "channel" && d.status === "sent" && d.ts && (!channel || d.channel === channel)) : undefined }
@@ -203,7 +203,7 @@ export class Automation {
     /** A failed "delivery" row that explains why something was deliberately not sent. */
     private skipNote(note: string, title: string, leadId?: string) {
         this.t.s.deliveries.unshift({ id: crypto.randomUUID().slice(0, 8), at: new Date(this.now()).toISOString(), kind: "action", channel: "", channelName: "(not sent)", leadId, title, status: "failed", attempts: 0, error: note, purpose: "dm" })
-        this.t.s.deliveries = this.t.s.deliveries.slice(0, 300); this.t.save()
+        this.t.s.deliveries = this.t.s.deliveries.slice(0, 1000); this.t.save()
     }
     async flushQueue() {
         const q = this.a.queue, keep: typeof q = []
@@ -360,11 +360,11 @@ export class Automation {
                 st.dealsSince = new Date(startedAt - 60_000).toISOString()
             }
         }
-        st.since = new Date(startedAt - 60_000).toISOString(); this.lastPoll = startedAt; this.t.save()
+        st.since = new Date(startedAt - 60_000).toISOString(); this.lastPoll = startedAt; this.t.pollDirty = true; this.t.save()
         for (const e of evs) await this.onEvent(e)
         return { events: evs.length, baseline: first, tokens: pd.meter.tokens - before }
     }
-    resetPolling() { this.a.poll = { snap: {}, dealSnap: {} }; this.t.save() }
+    resetPolling() { this.a.poll = { snap: {}, dealSnap: {} }; this.t.pollDirty = true; this.t.save() }
 
     /** Dispatch one normalized event to matching rules. Duplicates and echoes of our own writes are dropped. */
     async onEvent(e: PdEvent): Promise<Delivery[]> {
