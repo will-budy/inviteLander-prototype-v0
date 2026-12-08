@@ -22,7 +22,20 @@ Single container, one persistent volume. State is one SQLite file (`DB_FILE`, de
 | `SMS_PROVIDER=twilio` | Phone verification codes via Twilio **Verify** (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`) |
 | `MESSENGER` | Texts to requesters, separate from Verify. `off`, `fake`, or `twilio` (+ `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`) |
 | `CAPTCHA_PROVIDER` | `off`, `fake`, or `turnstile` (+ `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`) |
+| `TRUST_PROXY` | Number of trusted proxy hops in front (usually `1`). Client IP for rate limits, captcha and the audit log is the n-th `X-Forwarded-For` entry from the right; unset = the socket address. Without it behind a load balancer every visitor looks like one IP |
+| `STATIC_DIR` | Directory of the built app to serve (default `dist` in production when present; `off` to disable) |
 | `METRICS_TOKEN` | Bearer token for `/api/metrics` from non-loopback scrapers |
+
+## Run it
+
+```bash
+docker build -t invite-tower .
+docker run -p 8873:8873 -v invite-data:/data --env-file .env.production invite-tower
+```
+
+One process serves the API, the control tower and the built lander (including `/status/:token`). Put HTTPS in front (a load balancer or reverse proxy), set `PUBLIC_URL` to that origin and `TRUST_PROXY=1`. The container health check uses `/api/healthz`. A ready-made CI workflow is in `docs/ci/github-actions.yml` (typecheck, tests, build, container build); copy it to `.github/workflows/ci.yml`, which needs a GitHub token with the `workflow` scope to push.
+
+At startup the log prints a readiness summary (names of anything missing, never values). The same report is in the tower under Access → Credentials readiness and at `GET /api/tower/readiness` (admins).
 
 ## Slack app settings
 
@@ -40,4 +53,4 @@ Single container, one persistent volume. State is one SQLite file (`DB_FILE`, de
 
 Everything above is covered by offline tests against injected fakes (`npm test`, validation stages 0-12). **Not yet run against live services:** Slack OIDC and install, Pipedrive OAuth and refresh, Slack HTTP interactivity delivery, Twilio sends and status callbacks, Turnstile. Run the Live tier of the validation suite in a sandbox first; see [LAUNCH-AND-TEST.md](LAUNCH-AND-TEST.md) step 7.
 
-Known gaps: the production server does not yet serve the built SPA for deep links (`/status/:token`); put a static host or rewrite rule in front, or serve `dist/` with an index fallback.
+Known gaps: the Dockerfile and CI container step have not been built in this environment (no Docker daemon was available); the production start itself was smoke-tested locally with `NODE_ENV=production`.

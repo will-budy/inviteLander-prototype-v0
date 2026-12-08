@@ -12,7 +12,7 @@ import { streamSSE } from "hono/streaming"
 import { ValidationService } from "../validation/service.ts"
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
-export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
+export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean; readiness?: () => unknown } = {}) {
     const app = new Hono()
     app.use("*", async (c, next) => {
         if (o.loopbackOnly === false) return next()   // authenticated deployment: the session guard (server/auth.ts) protects these routes instead
@@ -45,6 +45,7 @@ export function towerRoutes(t: Tower, o: { loopbackOnly?: boolean } = {}) {
         return c.json({ results: await t.act(b.key as ActionKey, ids, { ownerId: b.ownerId, labelIds: b.labelIds, text: b.text, reason: b.reason }, who(c)), meter: t.pd?.meter })
     }))
 
+    app.get("/readiness", (c) => c.json(o.readiness?.() ?? { items: [], summary: { ok: 0, missing: 0, warn: 0, off: 0 }, ready: false }))
     app.post("/slack/connect", guard(async (c) => c.json(await t.connectSlack(await body(c)))))
     app.post("/slack/disconnect", guard((c) => { t.disconnectSlack(); return c.json({ ok: true }) }))
     app.get("/slack/channels", guard(async (c) => c.json({ channels: await t.channels() })))

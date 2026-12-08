@@ -1,3 +1,5 @@
+import { clientIp } from "./clientip.ts"
+import { staticSpa } from "./static.ts"
 import { Hono, type Context } from "hono"
 import { cors } from "hono/cors"
 import { z } from "zod"
@@ -20,6 +22,9 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie"
 import { pipedriveAuthUrl, pipedriveExchange, signState, slackExchange, slackInstallUrl, verifySlackSignature, verifyState, type AppCreds } from "./oauth.ts"
 
 export type Deps = {
+    /** trusted proxy hops in front of this server (see server/clientip.ts) */ trustProxy?: number
+    /** directory of the built SPA to serve (production single-container deploys) */ staticDir?: string
+    /** env-based credentials readiness for the tower (names only, never values) */ readiness?: () => unknown
     /** Optional local control tower: when its Slack rules are active it replaces the legacy notifier. */
     tower?: Tower
     sms: SmsVerifier
@@ -73,7 +78,7 @@ export function createApp(d: Deps) {
     const now = d.now ?? Date.now
     const limiter = new RateLimiter(now)
     const app = new Hono()
-    const ip = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local"
+    const ip = (c: Context) => clientIp(c, d.trustProxy)
     const fail = (c: Context, status: 400 | 401 | 404 | 422 | 429 | 502, error: string, extra: object = {}) => c.json({ error, ...extra }, status)
     const log = (msg: string, err?: unknown) => logger.error(msg, err)
 
@@ -300,7 +305,7 @@ export function createApp(d: Deps) {
         return c.body(null, 204)
     })
 
-    if (d.tower) app.route("/api/tower", towerRoutes(d.tower, { loopbackOnly: !auth?.enabled }))
+    if (d.tower) app.route("/api/tower", towerRoutes(d.tower, { loopbackOnly: !auth?.enabled, readiness: d.readiness }))
     // Pipedrive webhook receiver: reachable from outside (tunnel), so it is not behind the tower's localhost guard; it needs HTTP basic auth.
     if (d.tower) {
         let win = { at: Date.now(), n: 0 }
@@ -320,5 +325,6 @@ export function createApp(d: Deps) {
         app.post("/api/dev/reset", (c) => { d.outbox?.clear(); return c.json({ ok: true }) })
     }
 
+    if (d.staticDir) app.use("*", staticSpa(d.staticDir))
     return app
 }

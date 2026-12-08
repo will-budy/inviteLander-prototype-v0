@@ -11,6 +11,9 @@ import { JobQueue } from "./outbox.ts"
 import { Runtime } from "./worker.ts"
 import { Health } from "./health.ts"
 import { logger } from "./log.ts"
+import { readiness } from "./readiness.ts"
+import { trustProxyFrom } from "./clientip.ts"
+import { existsSync } from "node:fs"
 import { authFromEnv } from "./auth.ts"
 import { captchaFromEnv } from "./captcha.ts"
 import { fakeMessenger, twilioMessenger, type Messenger } from "./messenger.ts"
@@ -77,6 +80,8 @@ export function loadDeps(env: Env): { deps: Deps; port: number } {
     return {
         port: Number(env.PORT ?? 8873),
         deps: {
+            trustProxy: trustProxyFrom(env.TRUST_PROXY), readiness: () => readiness(env, tower),
+            staticDir: env.STATIC_DIR === "off" ? undefined : env.STATIC_DIR ?? (production && existsSync("dist/index.html") ? "dist" : undefined),
             sms: smsImpl, crm: crmImpl, notifier, tower,
             store, runtime, auth, captcha: captchaFromEnv(env), messagingAuthToken: env.TWILIO_AUTH_TOKEN, oauth: { slack: slackApp, pipedrive: pdApp },
             secret,

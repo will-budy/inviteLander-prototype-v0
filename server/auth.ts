@@ -3,6 +3,7 @@
    AUTH=off : development only (refused when NODE_ENV=production); acts as a local admin and the tower stays loopback-only.
    Slack OIDC flow (docs: authentication/sign-in-with-slack): authorize at slack.com/openid/connect/authorize ->
    openid.connect.token (code -> access_token) -> openid.connect.userInfo (email, name, team id). */
+import { clientIp, trustProxyFrom } from "./clientip.ts"
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import type { Context, MiddlewareHandler } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
@@ -16,7 +17,7 @@ export type SlackLogin = { clientId: string; clientSecret: string; redirectUri: 
 export type AuthOpts = {
     db: Db; mode: "on" | "off"; production?: boolean; slack?: SlackLogin
     /** emails that become admin on first sign-in */ admins?: string[]
-    defaultRole?: Role; fetchImpl?: typeof fetch; now?: () => number; ttlMs?: number
+    trustProxy?: number; defaultRole?: Role; fetchImpl?: typeof fetch; now?: () => number; ttlMs?: number
     /** returns a JSON-able snapshot of configuration, diffed around each write so the audit log can show before/after */
     snapshot?: () => Record<string, unknown>
 }
@@ -154,7 +155,7 @@ export class Auth {
             const p = this.principal(c)
             if (!p) return c.json({ error: "sign_in_required" }, 401)
             const need = minRole(method, path)
-            if (ROLE_RANK[p.user.role] < ROLE_RANK[need]) { this.audit(p.user.email, `denied ${method} ${path}`, undefined, ipOf(c), 403, { need, have: p.user.role }); return c.json({ error: "forbidden", need }, 403) }
+            if (ROLE_RANK[p.user.role] < ROLE_RANK[need]) { this.audit(p.user.email, `denied ${method} ${path}`, undefined, clientIp(c, this.o.trustProxy), 403, { need, have: p.user.role }); return c.json({ error: "forbidden", need }, 403) }
             const write = method !== "GET" && method !== "HEAD" && method !== "OPTIONS"
             if (write && this.enabled && !same(c.req.header("x-csrf-token") ?? "", p.csrf)) return c.json({ error: "csrf_token_invalid" }, 403)
             c.set("principal" as never, p.user as never)
@@ -162,11 +163,10 @@ export class Auth {
             const before = this.o.snapshot?.(), body = await c.req.json().catch(() => undefined)
             await next()
             const after = this.o.snapshot?.(), diff = before && after ? changed(before, after) : undefined
-            this.audit(p.user.email, `${method} ${path}`, targetOf(body), ipOf(c), c.res.status, { body, ...(diff && Object.keys(diff.before).length ? diff : {}) })
+            this.audit(p.user.email, `${method} ${path}`, targetOf(body), clientIp(c, this.o.trustProxy), c.res.status, { body, ...(diff && Object.keys(diff.before).length ? diff : {}) })
         }
     }
 }
-const ipOf = (c: Context) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local"
 const targetOf = (b: unknown) => { const o = (b ?? {}) as Record<string, unknown>; const t = o.leadId ?? o.id ?? o.channel ?? (Array.isArray(o.ids) ? `${o.ids.length} leads` : undefined); return t == null ? undefined : String(t) }
 /** Top-level keys whose value changed, before and after (both already redacted by audit()). */
 export function changed(a: Record<string, unknown>, b: Record<string, unknown>) {
@@ -178,5 +178,5 @@ export function authFromEnv(env: Record<string, string | undefined>, db: Db, sna
     const production = env.NODE_ENV === "production", mode = env.AUTH ? (env.AUTH === "on" ? "on" : "off") : production ? "on" : "off"
     const slack = env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET && env.SLACK_REDIRECT_URI ? { clientId: env.SLACK_CLIENT_ID, clientSecret: env.SLACK_CLIENT_SECRET, redirectUri: env.SLACK_REDIRECT_URI, teamId: env.SLACK_TEAM_ID } : undefined
     if (mode === "on" && !slack && production) throw new Error("AUTH is on but Sign in with Slack is not configured: set SLACK_CLIENT_ID, SLACK_CLIENT_SECRET and SLACK_REDIRECT_URI")
-    return new Auth({ db, mode, production, slack, admins: (env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim()).filter(Boolean), defaultRole: isRole(env.DEFAULT_ROLE) ? env.DEFAULT_ROLE : "viewer", snapshot, fetchImpl })
+    return new Auth({ db, mode, production, slack, admins: (env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim()).filter(Boolean), trustProxy: trustProxyFrom(env.TRUST_PROXY), defaultRole: isRole(env.DEFAULT_ROLE) ? env.DEFAULT_ROLE : "viewer", snapshot, fetchImpl })
 }
